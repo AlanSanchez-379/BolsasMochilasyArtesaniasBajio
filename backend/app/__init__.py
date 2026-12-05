@@ -1,4 +1,5 @@
-from flask import Flask
+from flask import Flask, jsonify
+from sqlalchemy.exc import SQLAlchemyError
 
 from .config import Config
 from .extensions import db, migrate, cors
@@ -29,8 +30,20 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)
     app.register_blueprint(pos_access_bp)
 
+    @app.errorhandler(SQLAlchemyError)
+    def handle_db_error(err):
+        db.session.rollback()
+        app.logger.exception("Error de base de datos: %s", err)
+        return jsonify({"message": "La base de datos no está disponible temporalmente. Intenta de nuevo en unos segundos."}), 503
+
     @app.get("/api/health")
     def health():
-        return {"status": "ok"}
+        try:
+            db.session.execute(db.text("SELECT 1"))
+            return {"status": "ok", "db": "ok"}
+        except SQLAlchemyError as err:
+            db.session.rollback()
+            app.logger.exception("Health check falló al consultar la base de datos: %s", err)
+            return jsonify({"status": "error", "db": "unavailable"}), 503
 
     return app

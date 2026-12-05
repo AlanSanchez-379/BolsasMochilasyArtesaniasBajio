@@ -2,9 +2,20 @@ import { api } from "../api.js";
 import { productCardHtml, findHalloweenVariantImage } from "../components/productCard.js";
 import { bindNavLinks } from "../dom.js";
 import { currentRenderToken } from "../router.js";
-import { getSettings } from "../settingsCache.js";
-import { getCategories, getCachedOrFetch } from "../catalogCache.js";
+import { getSettings, primeSettingsCache } from "../settingsCache.js";
+import { getCategories, getCachedOrFetch, primeCategoriesCache } from "../catalogCache.js";
 import { optimizeSupabaseImageUrl } from "../html.js";
+
+const HALLOWEEN_KEYWORDS = [
+  "halloween",
+  "calavera",
+  "calabaza",
+  "chuky",
+  "jack",
+  "cadaver",
+  "coraline",
+  "harry potter",
+];
 
 function categoryIconClass(name) {
   const key = name.toLowerCase();
@@ -25,7 +36,7 @@ function paint(container, { categories, bundles, bestsellers, settings, hallowee
 
       <div class="relative w-full min-h-[360px] md:h-[70vh] md:min-h-[500px] mt-6 mb-12 md:mb-24 rounded-3xl overflow-hidden shadow-2xl group">
         <div class="absolute inset-0 bg-gradient-to-r from-gray-900/80 to-transparent z-10"></div>
-        <img src="${bannerSrc}" width="1600" height="700" alt="Colección de bolsas artesanales del Bajío" fetchpriority="high" class="absolute inset-0 w-full h-full object-cover z-0 opacity-100 group-hover:scale-105 transition-transform duration-1000 ease-in-out" />
+        <img src="${bannerSrc}" width="1600" height="700" alt="Colección de bolsas artesanales del Bajío" fetchpriority="high" decoding="async" class="absolute inset-0 w-full h-full object-cover z-0 opacity-100 group-hover:scale-105 transition-transform duration-1000 ease-in-out" />
         <div class="relative z-20 flex items-center h-full max-w-3xl px-4 py-6 md:px-16 animate-fade-in-up">
           <div class="glass-dark p-5 md:p-12 rounded-2xl max-w-lg border-l-4 border-l-brand-salmon">
             <h1 class="text-3xl md:text-5xl font-display font-bold text-white mb-6 leading-tight">Inicia tu negocio hoy con <span class="text-brand-salmon">precios de fábrica</span></h1>
@@ -124,35 +135,49 @@ function paint(container, { categories, bundles, bestsellers, settings, hallowee
   bindNavLinks(container);
 }
 
-async function loadHomeData() {
+async function loadHomeDataLegacy() {
   const [
-    { categories },
+    categoriesData,
     { products: bundles },
     { products: bestsellers },
     settings,
-    ...halloweenResponses
+    { products: halloweenProducts },
   ] = await Promise.all([
     getCategories(),
     api.getProducts({ is_bundle: "true" }),
     api.getBestsellers(4),
     getSettings(),
-    api.getProducts({ search: "halloween" }),
-    api.getProducts({ search: "calavera" }),
-    api.getProducts({ search: "calabaza" }),
-    api.getProducts({ search: "chuky" }),
-    api.getProducts({ search: "jack" }),
-    api.getProducts({ search: "cadaver" }),
-    api.getProducts({ search: "coraline" }),
-    api.getProducts({ search: "harry potter" }),
+    api.getProducts({ search_any: HALLOWEEN_KEYWORDS.join(",") }),
   ]);
 
-  const halloweenMap = new Map();
-  halloweenResponses.forEach(res => {
-    (res.products || []).forEach((p) => halloweenMap.set(p.id, p));
-  });
-  const halloweenProducts = Array.from(halloweenMap.values());
+  return {
+    categories: categoriesData.categories,
+    bundles,
+    bestsellers,
+    settings,
+    halloweenProducts: halloweenProducts || [],
+  };
+}
 
-  return { categories, bundles, bestsellers, settings, halloweenProducts };
+async function loadHomeData() {
+  try {
+    const data = await api.getHome();
+    primeCategoriesCache(data);
+    primeSettingsCache(data.settings);
+    return {
+      categories: data.categories || [],
+      bundles: data.bundles || [],
+      bestsellers: data.bestsellers || [],
+      settings: data.settings || {},
+      halloweenProducts: data.halloween_products || [],
+    };
+  } catch (err) {
+    // Fallback automático si el backend todavía no expone /api/home (despliegue progresivo o mocks de pruebas).
+    if (String(err?.message || "").includes("404") || typeof api.getHome !== "function") {
+      return loadHomeDataLegacy();
+    }
+    throw err;
+  }
 }
 
 export async function renderHome(container) {
@@ -160,14 +185,20 @@ export async function renderHome(container) {
   const { data: cached, promise } = getCachedOrFetch("home", loadHomeData);
 
   if (cached) {
-    // Ya visitamos Home antes en esta sesión: se pinta de inmediato con lo último
-    // conocido (sin pantalla de "Cargando...") y se revalida en silencio.
+    // Ya visitamos Home antes (en esta sesión o una anterior): se pinta al instante
+    // sin pantalla de "Cargando..." y se revalida en silencio en segundo plano.
     paint(container, cached);
   } else {
     container.innerHTML = `<div class="max-w-7xl mx-auto px-4 py-20 text-center text-xl text-gray-400">Cargando...</div>`;
   }
 
-  const fresh = await promise;
-  if (token !== currentRenderToken()) return;
-  paint(container, fresh);
+  try {
+    const fresh = await promise;
+    if (token !== currentRenderToken()) return;
+    paint(container, fresh);
+  } catch (err) {
+    // Si ya mostramos contenido cacheado, evitamos reemplazar la página con una pantalla de error.
+    if (!cached) throw err;
+    console.warn("No se pudo revalidar la portada en segundo plano", err);
+  }
 }

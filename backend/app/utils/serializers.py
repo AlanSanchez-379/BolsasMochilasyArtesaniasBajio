@@ -1,4 +1,4 @@
-def serialize_bundle_fixed_items(product):
+def serialize_bundle_fixed_items(product, fixed_products_map=None):
     """Resuelve el contenido fijo de un paquete (producto + cantidad) a datos
     completos -- nombre/precio/variantes disponibles de cada producto real dentro --
     para que el cliente vea qué incluye, elija color, y el frontend calcule el ahorro.
@@ -7,10 +7,13 @@ def serialize_bundle_fixed_items(product):
     if not product.bundle_fixed_items:
         return None
 
-    from app.models import Product
+    if fixed_products_map is None:
+        from app.models import Product
 
-    product_ids = [item["product_id"] for item in product.bundle_fixed_items]
-    fixed_products = {str(p.id): p for p in Product.query.filter(Product.id.in_(product_ids)).all()}
+        product_ids = [item["product_id"] for item in product.bundle_fixed_items]
+        fixed_products = {str(p.id): p for p in Product.query.filter(Product.id.in_(product_ids)).all()}
+    else:
+        fixed_products = fixed_products_map
 
     resolved = []
     for item in product.bundle_fixed_items:
@@ -44,7 +47,7 @@ def serialize_variant(variant):
     }
 
 
-def serialize_product(product, include_cost_price=False):
+def serialize_product(product, include_cost_price=False, fixed_products_map=None):
     """Los precios que se muestran son siempre los que la tienda dio de alta, tal
     cual -- en línea, en el panel admin, y en /venta-local. No se le agrega ningún
     recargo/comisión al precio en ningún canal.
@@ -87,13 +90,40 @@ def serialize_product(product, include_cost_price=False):
         "bundle_eligible_products": product.bundle_eligible_products,
         "bundle_model_limits": product.bundle_model_limits,
         "bundle_mandatory_models": product.bundle_mandatory_models,
-        "bundle_fixed_items": serialize_bundle_fixed_items(product),
+        "bundle_fixed_items": serialize_bundle_fixed_items(product, fixed_products_map=fixed_products_map),
         "created_at": product.created_at.isoformat(),
         "variants": [serialize_variant(v) for v in product.variants],
     }
     if include_cost_price:
         data["cost_price"] = float(product.cost_price) if product.cost_price is not None else None
     return data
+
+
+def serialize_products(products, include_cost_price=False):
+    """Serializa una lista de productos precargando en bloque los productos referenciados
+    por bundle_fixed_items para evitar consultas N+1."""
+    if not products:
+        return []
+
+    fixed_ids = {
+        item["product_id"]
+        for p in products
+        if p.bundle_fixed_items
+        for item in p.bundle_fixed_items
+        if item.get("product_id")
+    }
+    fixed_products_map = {}
+    if fixed_ids:
+        from app.models import Product
+
+        fixed_products_map = {
+            str(p.id): p for p in Product.query.filter(Product.id.in_(list(fixed_ids))).all()
+        }
+
+    return [
+        serialize_product(p, include_cost_price=include_cost_price, fixed_products_map=fixed_products_map)
+        for p in products
+    ]
 
 
 def serialize_order_item(item):

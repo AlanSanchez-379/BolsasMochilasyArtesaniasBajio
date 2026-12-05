@@ -10,6 +10,13 @@ import { route, initRouter } from "../src/js/router.js";
 
 const image = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500'%3E%3Crect width='400' height='500' fill='%23fce7f3'/%3E%3Cpath d='M90 150h220v220H90z' fill='%239d174d'/%3E%3Cpath d='M150 150V90h100v60' fill='none' stroke='%239d174d' stroke-width='20'/%3E%3C/svg%3E";
 const product = { id: "fixture", slug: "bolso-artesanal", name: "Bolso artesanal", category_id: "bags", category: "Bolsas", subcategory: null, print_type: "YUTE", description: "Bolso artesanal con diseños florales.", price_normal: 195, price_medio: 185, price_wholesale: 175, price_super_wholesale: 165, medio_min_qty: 6, wholesale_min_qty: 12, super_wholesale_min_qty: 50, variants: [{ id: "blue", color: "Azul Lotería", sku: null, stock: 20, image_url: image }] };
+api.getHome = async () => ({
+  categories: [{ name: "Bolsas" }],
+  settings: { banner_url: image },
+  bundles: [product],
+  bestsellers: [product],
+  halloween_products: [product],
+});
 api.getSettings = async () => ({ banner_url: image });
 api.getCategories = async () => ({ categories: [{ name: "Bolsas" }] });
 api.getProducts = async () => ({ products: [product] });

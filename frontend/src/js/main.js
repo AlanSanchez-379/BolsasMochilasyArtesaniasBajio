@@ -34,10 +34,11 @@ const footerSlot = document.getElementById("footer-slot");
 const whatsappFloatSlot = document.getElementById("whatsapp-float-slot");
 renderWhatsappFloat(whatsappFloatSlot);
 
-// Se disparan de inmediato (no se esperan) para que, cuando la primera vista los pida,
-// el fetch ya esté en curso o resuelto — así se evita el parpadeo de "Cargando..." en
-// la primera pantalla que ve el usuario.
-getCategories();
+// En portada, /api/home ya devuelve categorías y settings en una sola llamada;
+// fuera de portada precargamos categorías y settings en paralelo para evitar esperas.
+if (window.location.pathname !== "/" && window.location.pathname !== "/index.html") {
+  getCategories();
+}
 getSettings();
 
 renderNavbar(navbarSlot);
@@ -54,25 +55,32 @@ onRouteChange((path) => {
   navbarSlot.style.display = path === "/venta-local" ? "none" : "";
 });
 
+// Verificamos si hay sesión de cliente en segundo plano sin bloquear el pintado de
+// las páginas públicas (Home, catálogo, ficha). Solo las rutas privadas (/checkout y
+// /mis-pedidos) esperan a que termine esta comprobación.
+const authReady = api
+  .me()
+  .then(({ user }) => setCurrentUser(user))
+  .catch(() => {});
+
 route("/", () => renderHome(view));
 route("/categoria/:name", ({ params, query }) => renderCategory(view, params.name, query));
 route("/producto/:slug", ({ params }) => renderProductDetail(view, params.slug));
 route("/carrito", () => renderCart(view));
-route("/checkout", () => renderCheckout(view));
+route("/checkout", async () => {
+  await authReady;
+  return renderCheckout(view);
+});
 route("/login", () => renderLogin(view));
 route("/registro", () => renderRegister(view));
 route("/auth/callback", () => renderAuthCallback(view));
-route("/mis-pedidos", () => renderMyOrders(view));
+route("/mis-pedidos", async () => {
+  await authReady;
+  return renderMyOrders(view);
+});
 route("/politica-envios", () => renderShippingPolicy(view));
 route("/politica-privacidad", () => renderPrivacyPolicy(view));
 route("/terminos-y-condiciones", () => renderTerms(view));
 route("/venta-local", () => renderPosAccess(view));
 
-// Antes de resolver la ruta inicial hay que saber si ya hay sesión de cliente (cookie),
-// porque el navbar y /mis-pedidos deciden qué mostrar según currentUser. /venta-local usa
-// su propia sesión de PIN, independiente de esto.
-api
-  .me()
-  .then(({ user }) => setCurrentUser(user))
-  .catch(() => {})
-  .finally(() => initRouter());
+initRouter();

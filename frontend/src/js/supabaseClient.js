@@ -9,10 +9,9 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     // Nuestro router usa # para rutas propias; desactivamos el auto-detect de
     // supabase-js para no chocar con él y manejamos el code exchange nosotros.
     detectSessionInUrl: false,
-    // PKCE necesita guardar un "code verifier" en localStorage antes de mandar al
-    // usuario a Google, para leerlo de vuelta al regresar (navegación de página
-    // completa, no sobrevive en memoria). persistSession:false rompía justo eso. La
-    // sesión de supabase-js que queda en localStorage después no se vuelve a usar —
-    // la app maneja su propia sesión vía cookie de Flask (api.oauthCallback).
+    // La sesión de supabase-js en localStorage solo se usa durante el handshake inicial
+    // de Google OAuth; después la app usa su propia cookie de Flask. Desactivar el
+    // autoRefreshToken evita llamadas innecesarias a /auth/v1/token en cada carga.
+    autoRefreshToken: false,
   },
 });

@@ -53,11 +53,11 @@ async function resolve() {
         console.error("No se pudo cargar la vista", error);
         if (token !== renderToken) return;
         document.getElementById("view").innerHTML = `
-          <section role="alert" class="max-w-2xl mx-auto p-8 text-center">
-            <h1 class="text-2xl font-bold mb-4">No pudimos cargar esta página</h1>
-            <p class="mb-4">Revisa tu conexión e inténtalo de nuevo.</p>
+          <section role="alert" class="max-w-2xl mx-auto my-8 p-8 text-center bg-white text-gray-900 rounded-2xl shadow-sm">
+            <h1 class="text-2xl font-bold mb-4 text-gray-900">No pudimos cargar esta página</h1>
+            <p class="mb-4 text-gray-600">Revisa tu conexión e inténtalo de nuevo.</p>
             <button id="retry-view" class="bg-gray-900 text-white px-6 py-3 rounded">Reintentar</button>
-            <a href="/categoria/Todos" class="block mt-4 underline">Volver al catálogo</a>
+            <a href="/categoria/Todos" class="block mt-4 underline text-gray-800">Volver al catálogo</a>
           </section>`;
         document.getElementById("retry-view").addEventListener("click", resolve);
       }

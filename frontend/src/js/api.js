@@ -15,10 +15,17 @@ function handleUnauthorized() {
 }
 
 async function request(path, options = {}) {
+  // Evitar enviar Content-Type: application/json en peticiones GET sin body:
+  // ahorra un viaje completo de CORS preflight (OPTIONS) en cada consulta pública.
+  const hasBody = options.body !== undefined;
+  const headers = {
+    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+    ...(options.headers || {}),
+  };
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers,
   });
   if (!res.ok) {
     if (res.status === 401) handleUnauthorized();
@@ -43,6 +50,7 @@ async function upload(path, formData) {
 }
 
 export const api = {
+  getHome: () => request("/home"),
   getSettings: () => request("/settings"),
 
   getCategories: () => request("/categories"),

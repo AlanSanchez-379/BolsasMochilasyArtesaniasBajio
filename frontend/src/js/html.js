@@ -4,15 +4,12 @@ export function escapeHtml(value) {
   }[char]));
 }
 
-export function optimizeSupabaseImageUrl(url, width, height) {
+export function optimizeSupabaseImageUrl(url) {
   if (!url || typeof url !== "string") return url;
-  if (url.includes("/object/public/")) {
-    let optUrl = url.replace("/object/public/", "/render/image/public/");
-    optUrl += `?format=webp`;
-    if (width) optUrl += `&width=${width}`;
-    if (height) optUrl += `&height=${height}`;
-    if (width || height) optUrl += `&resize=cover`;
-    return optUrl;
+  // Supabase Image Transformations (/render/image/public/) requiere plan Pro y devuelve
+  // HTTP 403 en plan gratuito. Usamos siempre la URL pública directa (/object/public/).
+  if (url.includes("/render/image/public/")) {
+    return url.replace("/render/image/public/", "/object/public/").split("?")[0];
   }
   return url;
 }

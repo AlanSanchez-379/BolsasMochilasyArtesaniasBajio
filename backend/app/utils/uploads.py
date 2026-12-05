@@ -28,7 +28,9 @@ def upload_image_file(file, folder, allowed_mimetypes=None):
     try:
         client = get_supabase_admin()
         client.storage.from_(SITE_ASSETS_BUCKET).upload(
-            path, file_bytes, file_options={"content-type": file.mimetype, "upsert": "true"}
+            path,
+            file_bytes,
+            file_options={"content-type": file.mimetype, "cache-control": "31536000", "upsert": "true"},
         )
         return client.storage.from_(SITE_ASSETS_BUCKET).get_public_url(path), None
     except RuntimeError as e:

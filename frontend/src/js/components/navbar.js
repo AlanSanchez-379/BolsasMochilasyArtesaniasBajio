@@ -36,7 +36,7 @@ function userMenuHtml() {
 function logoHtml(settings) {
   if (settings.logo_url) {
     const optimized = optimizeSupabaseImageUrl(settings.logo_url, 200, 80);
-    return `<img src="${optimized}" width="200" height="80" alt="Bolsas, Mochilas Y Artesanías del Bajío" class="w-auto h-auto max-h-20 max-w-[200px] object-contain" />`;
+    return `<img src="${optimized}" width="200" height="80" decoding="async" alt="Bolsas, Mochilas Y Artesanías del Bajío" class="w-auto h-auto max-h-20 max-w-[200px] object-contain" />`;
   }
   return `<span class="text-2xl font-black text-white tracking-tight">BM&amp;A del Bajío</span>`;
 }
