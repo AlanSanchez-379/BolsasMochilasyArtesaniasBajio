@@ -1,13 +1,21 @@
-import { api, posAccessApi } from "../../api.js";
+import { posAccessApi } from "../../api.js";
 import { priceForQuantity } from "../../state.js";
-import { money } from "./shared.js";
+import { money, showToast } from "./shared.js";
 import { printSaleTicket } from "../../components/saleTicket.js";
+import { escapeHtml } from "../../html.js";
+
+function isTypingTarget(target) {
+  if (!target) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
 
 // Modal de confirmación tras una venta exitosa: resume el folio/total y ofrece
 // imprimir el ticket (58mm, vía el diálogo de impresión del navegador -- ver
 // components/saleTicket.js) antes de volver a la pantalla de cobro.
-function showSaleCompleteModal(order, ticketSettings, posContext = null) {
+function showSaleCompleteModal(order, ticketSettings, posContext = null, onClose = null) {
   const overlay = document.createElement("div");
+  overlay.id = "sale-complete-modal";
   overlay.className = "fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center fade-in";
   overlay.style.zIndex = "9999";
   const pending = order.status === "Pendiente de pago";
@@ -17,19 +25,35 @@ function showSaleCompleteModal(order, ticketSettings, posContext = null) {
         <i class="fa-solid ${pending ? "fa-clock text-amber-500" : "fa-circle-check text-emerald-500"} text-2xl"></i>
       </div>
       <h3 class="text-xl font-bold mb-1">${pending ? "Venta registrada" : "Venta completada"}</h3>
-      <p class="text-gray-500 text-sm mb-1">Folio <strong>${order.order_number}</strong></p>
+      <p class="text-gray-500 text-sm mb-1">Folio <strong>${escapeHtml(order.order_number)}</strong></p>
       <p class="text-2xl font-black text-gray-900 mb-4">${money(order.total)}</p>
       ${pending ? `<p class="text-xs text-amber-600 font-semibold mb-4">Queda pendiente hasta confirmar el depósito en el Dashboard.</p>` : ""}
       <div class="flex gap-3">
-        <button id="sale-modal-close" class="flex-1 border-2 border-gray-300 rounded-full py-3 font-semibold hover:bg-gray-50">Cerrar</button>
+        <button id="sale-modal-close" class="flex-1 border-2 border-gray-300 rounded-full py-3 font-semibold hover:bg-gray-50">
+          Cerrar <kbd class="ml-1 text-[10px] bg-gray-100 px-1.5 py-0.5 rounded font-mono">Esc</kbd>
+        </button>
         <button id="sale-modal-print" class="flex-1 bg-brand-mexican text-white rounded-full py-3 font-semibold hover:opacity-90">
-          <i class="fa-solid fa-print mr-1"></i>Imprimir ticket
+          <i class="fa-solid fa-print mr-1"></i>Ticket <kbd class="ml-1 text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono">P</kbd>
         </button>
       </div>
     </div>
   `;
   document.body.appendChild(overlay);
-  const close = () => overlay.remove();
+  const close = () => {
+    document.removeEventListener("keydown", onKeydown);
+    overlay.remove();
+    if (onClose) onClose();
+  };
+  const onKeydown = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "Enter" || e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      printSaleTicket(order, ticketSettings, posContext);
+    }
+  };
+  document.addEventListener("keydown", onKeydown);
   overlay.addEventListener("click", (e) => {
     if (e.target === overlay) close();
   });
@@ -65,7 +89,7 @@ export function createSaleSection(onUnauthorized) {
     cart
       .filter((item) => !item.product.is_bundle)
       .forEach((item) => {
-        const key = `${item.product.category_id}_${item.product.print_type}`;
+        const key = [item.product.category, item.product.print_type].filter(Boolean).join(" ");
         totals[key] = (totals[key] || 0) + item.quantity;
       });
     return totals;
@@ -289,22 +313,28 @@ export function createSaleSection(onUnauthorized) {
           
           <!-- Buscador -->
           <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 relative z-20">
-            <label class="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-2 block">Buscar Producto</label>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-[11px] font-bold uppercase tracking-widest text-gray-400 block">Buscar Producto</label>
+              <kbd class="hidden sm:inline text-[10px] font-mono bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200">F2</kbd>
+            </div>
             <div class="relative group">
               <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                 <i class="fa-solid fa-barcode text-gray-400 group-focus-within:text-brand-pink transition-colors"></i>
               </div>
               <input id="barcode-input" type="text" autocomplete="off" placeholder="Escanea SKU o busca por nombre..."
-                value="${search}"
+                value="${escapeHtml(search)}"
                 class="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-pink focus:bg-white focus:ring-4 focus:ring-brand-pink/10 font-mono text-sm transition-all" />
             </div>
           </div>
 
           <!-- Carrito -->
           <div class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-            <div class="px-5 py-4 border-b border-gray-50 flex items-center justify-between bg-white rounded-t-2xl">
+            <div class="px-5 py-4 border-b border-gray-50 flex items-center justify-between gap-2 bg-white rounded-t-2xl">
               <h3 class="font-display font-bold text-gray-900 text-base"><i class="fa-solid fa-cart-shopping text-brand-mexican mr-2"></i>Venta Actual</h3>
-              ${totalsLabel ? `<span class="text-[10px] font-bold uppercase tracking-widest bg-brand-pink-light/30 text-brand-mexican px-3 py-1.5 rounded-full" title="Mayoreo solo combina piezas de la misma línea">${totalsLabel}</span>` : ""}
+              <div class="flex items-center gap-2 min-w-0">
+                ${totalsLabel ? `<span class="text-[10px] font-bold uppercase tracking-widest bg-brand-pink-light/30 text-brand-mexican px-3 py-1.5 rounded-full truncate" title="Mayoreo solo combina piezas de la misma línea">${escapeHtml(totalsLabel)}</span>` : ""}
+                ${cart.length > 0 ? `<button type="button" id="clear-cart-btn" title="Vaciar carrito (Alt+Backspace)" class="text-xs text-gray-400 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"><i class="fa-solid fa-trash-can"></i></button>` : ""}
+              </div>
             </div>
             
             <div class="overflow-y-auto hide-scrollbar bg-gray-50/30 p-2 space-y-2 max-h-[350px] lg:max-h-[500px]">
@@ -373,10 +403,13 @@ export function createSaleSection(onUnauthorized) {
               <!-- Pagó Con y Cambio -->
               <div class="grid grid-cols-2 gap-3 mb-5">
                 <div class="bg-gray-50 rounded-xl border border-gray-200 p-3 flex flex-col focus-within:border-brand-pink focus-within:ring-2 focus-within:ring-brand-pink/10 transition-all">
-                  <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Pagó Con</span>
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400">Pagó Con</span>
+                    <kbd class="hidden sm:inline text-[9px] font-mono bg-white text-gray-400 px-1 rounded border border-gray-200">F4</kbd>
+                  </div>
                   <div class="flex items-center">
                     <span class="text-gray-400 font-bold mr-1">$</span>
-                    <input id="amount-paid" type="text" inputmode="decimal" class="w-full text-xl font-bold text-gray-900 outline-none bg-transparent" placeholder="0.00" value="${amountPaid}" />
+                    <input id="amount-paid" type="text" inputmode="decimal" class="w-full text-xl font-bold text-gray-900 outline-none bg-transparent" placeholder="0.00" value="${escapeHtml(amountPaid)}" />
                   </div>
                 </div>
                 <div class="bg-gray-50 rounded-xl border border-gray-200 p-3 flex flex-col">
@@ -389,11 +422,14 @@ export function createSaleSection(onUnauthorized) {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
                 <div class="relative group">
                   <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-brand-pink transition-colors"></i>
-                  <input id="customer-name" type="text" placeholder="Cliente de mostrador" value="${customerName}"
+                  <input id="customer-name" type="text" placeholder="Cliente de mostrador" value="${escapeHtml(customerName)}"
                     class="w-full pl-10 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm outline-none focus:border-brand-pink focus:ring-4 focus:ring-brand-pink/10 transition-all font-medium" />
                 </div>
-                <label class="flex items-center justify-between gap-3 cursor-pointer bg-white border border-gray-200 rounded-xl px-4 py-3 hover:border-gray-300 transition-colors">
-                  <span class="text-xs font-bold text-gray-600 uppercase tracking-wider"><i class="fa-solid fa-truck mr-2 text-gray-400"></i>Envío</span>
+                <label class="flex items-center justify-between gap-3 cursor-pointer bg-white border border-gray-200 rounded-xl px-4 py-3 hover:border-gray-300 transition-colors" title="Activar/desactivar envío (F6)">
+                  <span class="text-xs font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-truck text-gray-400"></i>Envío
+                    <kbd class="hidden sm:inline text-[9px] font-mono bg-gray-100 text-gray-400 px-1 rounded">F6</kbd>
+                  </span>
                   <span class="relative inline-block w-10 h-6 flex-shrink-0">
                     <input type="checkbox" id="needs-shipping" ${needsShipping ? "checked" : ""} class="peer sr-only" />
                     <span class="block w-10 h-6 bg-gray-200 peer-checked:bg-gradient-to-r peer-checked:from-brand-pink peer-checked:to-brand-mexican rounded-full transition-colors shadow-inner"></span>
@@ -405,21 +441,24 @@ export function createSaleSection(onUnauthorized) {
 
               <!-- Métodos de Pago -->
               <div class="grid grid-cols-3 gap-3 mb-5">
-                <button data-payment="cash" class="payment-btn flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
+                <button data-payment="cash" title="Efectivo (F7)" class="payment-btn relative flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
                   paymentMethod === "cash" ? "border-brand-pink bg-brand-pink-light/20 text-brand-mexican shadow-md shadow-brand-pink/10 scale-[1.02]" : "border-gray-100 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 }">
+                  <kbd class="hidden sm:inline absolute top-1.5 right-1.5 text-[9px] font-mono bg-white/80 text-gray-400 px-1 rounded border border-gray-200">F7</kbd>
                   <i class="fa-solid fa-money-bill-wave text-xl"></i>
                   <span class="text-[10px] font-bold uppercase tracking-widest">Efectivo</span>
                 </button>
-                <button data-payment="card" class="payment-btn flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
+                <button data-payment="card" title="Terminal (F8)" class="payment-btn relative flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
                   paymentMethod === "card" ? "border-brand-pink bg-brand-pink-light/20 text-brand-mexican shadow-md shadow-brand-pink/10 scale-[1.02]" : "border-gray-100 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 }">
+                  <kbd class="hidden sm:inline absolute top-1.5 right-1.5 text-[9px] font-mono bg-white/80 text-gray-400 px-1 rounded border border-gray-200">F8</kbd>
                   <i class="fa-solid fa-credit-card text-xl"></i>
                   <span class="text-[10px] font-bold uppercase tracking-widest">Terminal</span>
                 </button>
-                <button data-payment="spei" class="payment-btn flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
+                <button data-payment="spei" title="Transferencia (F9)" class="payment-btn relative flex flex-col items-center justify-center gap-2 py-4 rounded-xl border-2 transition-all duration-300 ${
                   paymentMethod === "spei" ? "border-brand-pink bg-brand-pink-light/20 text-brand-mexican shadow-md shadow-brand-pink/10 scale-[1.02]" : "border-gray-100 bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                 }">
+                  <kbd class="hidden sm:inline absolute top-1.5 right-1.5 text-[9px] font-mono bg-white/80 text-gray-400 px-1 rounded border border-gray-200">F9</kbd>
                   <i class="fa-solid fa-building-columns text-xl"></i>
                   <span class="text-[10px] font-bold uppercase tracking-widest">Transf.</span>
                 </button>
@@ -432,12 +471,12 @@ export function createSaleSection(onUnauthorized) {
                     </div>`
                   : ""
               }
-              ${error ? `<div class="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-red-600 text-xs font-bold text-center">${error}</div>` : ""}
+              ${error ? `<div class="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-red-600 text-xs font-bold text-center">${escapeHtml(error)}</div>` : ""}
               
               <!-- Botón Final -->
-              <button id="checkout-btn" ${cart.length === 0 || busy ? "disabled" : ""}
+              <button id="checkout-btn" ${cart.length === 0 || busy ? "disabled" : ""} title="Ejecutar cobro (F10 o Ctrl+Enter)"
                 class="w-full h-16 bg-gradient-to-r from-brand-pink to-brand-mexican hover:opacity-90 text-white font-black text-xl rounded-xl shadow-lg shadow-brand-pink/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all flex items-center justify-center gap-3">
-                ${busy ? `<i class="fa-solid fa-spinner fa-spin text-2xl"></i><span>Procesando...</span>` : `<i class="fa-solid fa-cash-register text-2xl"></i><span>COBRAR ${money(grandTotal())}</span>`}
+                ${busy ? `<i class="fa-solid fa-spinner fa-spin text-2xl"></i><span>Procesando...</span>` : `<i class="fa-solid fa-cash-register text-2xl"></i><span>COBRAR ${money(grandTotal())}</span><kbd class="hidden sm:inline text-xs font-mono bg-white/20 px-2 py-0.5 rounded">F10</kbd>`}
               </button>
             </div>
           </div>
@@ -479,12 +518,26 @@ export function createSaleSection(onUnauthorized) {
     barcodeInput.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       const term = search.trim().toLowerCase();
+      if (!term) return;
       const exact = sellableVariants().find(({ variant }) => variant.sku.toLowerCase() === term);
-      if (exact) {
-        addToCart(exact.product, exact.variant, 1);
-        search = "";
-        rerender();
+      const matches = exact ? [exact] : filteredFullCatalog().filter(({ variant }) => variant.stock > 0);
+      if (exact || matches.length === 1) {
+        const chosen = exact || matches[0];
+        if (chosen.variant.stock > 0) {
+          addToCart(chosen.product, chosen.variant, 1);
+          search = "";
+          rerender();
+          el.querySelector("#barcode-input")?.focus();
+        }
       }
+    });
+
+    el.querySelector("#clear-cart-btn")?.addEventListener("click", () => {
+      cart = [];
+      amountPaid = "";
+      error = null;
+      rerender();
+      showToast("Venta vaciada", "info");
     });
 
 
@@ -583,7 +636,7 @@ export function createSaleSection(onUnauthorized) {
             payload.shipping_cost = shippingCostValue();
           }
           const { order } = await posAccessApi.sale(payload);
-          const totalOriginal = cart.reduce((acc, item) => acc + item.variant.price * item.quantity, 0) + shippingCostValue();
+          const totalOriginal = cart.reduce((acc, item) => acc + Number(item.product.price_normal) * item.quantity, 0) + shippingCostValue();
           const savings = totalOriginal - order.total;
           const paid = parseFloat(amountPaid) || order.total;
           const posContext = {
@@ -599,7 +652,9 @@ export function createSaleSection(onUnauthorized) {
           shippingCost = "";
           await loadProducts();
           busy = false;
-          showSaleCompleteModal(order, ticketSettings, posContext);
+          showSaleCompleteModal(order, ticketSettings, posContext, () => {
+            el.querySelector("#barcode-input")?.focus();
+          });
           rerender();
         } catch (err) {
           busy = false;
@@ -614,7 +669,16 @@ export function createSaleSection(onUnauthorized) {
     }
   }
 
+  let keydownHandler = null;
+
   return {
+    unmount() {
+      if (keydownHandler) {
+        document.removeEventListener("keydown", keydownHandler);
+        keydownHandler = null;
+      }
+    },
+
     async mount(el) {
       el.innerHTML = `<div class="text-center py-12 text-gray-400">Cargando catálogo...</div>`;
       try {
@@ -624,7 +688,7 @@ export function createSaleSection(onUnauthorized) {
           onUnauthorized();
           return;
         }
-        el.innerHTML = `<p class="text-red-500 text-center py-12">${err.message}</p>`;
+        el.innerHTML = `<p class="text-red-500 text-center py-12">${escapeHtml(err.message)}</p>`;
         return;
       }
       // No bloquea el cobro si falla -- el ticket simplemente se imprime con los
@@ -635,6 +699,81 @@ export function createSaleSection(onUnauthorized) {
         bind(el, rerender);
       };
       rerender();
+
+      keydownHandler = (e) => {
+        if (document.getElementById("sale-complete-modal") || document.getElementById("pos-shortcuts-modal")) return;
+
+        if (e.key === "F2" || (e.key === "/" && !isTypingTarget(e.target))) {
+          e.preventDefault();
+          const input = el.querySelector("#barcode-input");
+          input?.focus();
+          input?.select();
+          return;
+        }
+        if (e.key === "F4") {
+          e.preventDefault();
+          const input = el.querySelector("#amount-paid");
+          input?.focus();
+          input?.select();
+          return;
+        }
+        if (e.key === "F6") {
+          e.preventDefault();
+          needsShipping = !needsShipping;
+          rerender();
+          return;
+        }
+        if (e.key === "F7") {
+          e.preventDefault();
+          paymentMethod = "cash";
+          rerender();
+          return;
+        }
+        if (e.key === "F8") {
+          e.preventDefault();
+          paymentMethod = "card";
+          rerender();
+          return;
+        }
+        if (e.key === "F9") {
+          e.preventDefault();
+          paymentMethod = "spei";
+          rerender();
+          return;
+        }
+        if (e.key === "F10" || ((e.ctrlKey || e.metaKey) && e.key === "Enter")) {
+          e.preventDefault();
+          const btn = el.querySelector("#checkout-btn");
+          if (btn && !btn.disabled) btn.click();
+          return;
+        }
+        if (e.altKey && e.key === "Backspace" && cart.length > 0) {
+          e.preventDefault();
+          cart = [];
+          amountPaid = "";
+          error = null;
+          rerender();
+          showToast("Venta vaciada", "info");
+          return;
+        }
+        if (!isTypingTarget(e.target) && cart.length > 0) {
+          const last = cart[cart.length - 1];
+          if (e.key === "+" || e.key === "=") {
+            e.preventDefault();
+            if (last.quantity < last.variant.stock) {
+              last.quantity += 1;
+              rerender();
+            }
+          } else if (e.key === "-") {
+            e.preventDefault();
+            last.quantity -= 1;
+            cart = cart.filter((i) => i.quantity > 0);
+            rerender();
+          }
+        }
+      };
+      document.addEventListener("keydown", keydownHandler);
+
       // Solo al cargar la sección enfocamos el buscador (listo para un lector de
       // código de barras); en cada rerender posterior NO se debe robar el foco, o
       // cualquier clic (categoría, +/-, etc.) manda la página de vuelta al buscador.

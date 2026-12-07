@@ -54,6 +54,7 @@ renderThemeToggle();
 onRouteChange((path) => {
   footerSlot.style.display = path === "/checkout" || path === "/venta-local" ? "none" : "";
   navbarSlot.style.display = path === "/venta-local" ? "none" : "";
+  whatsappFloatSlot.style.display = path === "/venta-local" ? "none" : "";
 });
 
 // Verificamos si hay sesión de cliente en segundo plano sin bloquear el pintado de

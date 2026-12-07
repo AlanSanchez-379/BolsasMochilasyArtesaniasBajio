@@ -1,4 +1,5 @@
 import { posAccessApi } from "../../api.js";
+import { onRouteChange } from "../../router.js";
 import { createDashboardSection } from "./dashboard.js";
 import { createSaleSection } from "./cobrar.js";
 import { createCatalogoSection } from "./catalogo.js";
@@ -6,6 +7,90 @@ import { createPaquetesSection } from "./paquetes.js";
 import { createPedidosSection } from "./pedidos.js";
 import { createAjustesSection } from "./ajustes.js";
 import { createTicketSection } from "./ticket.js";
+
+function isTypingTarget(target) {
+  if (!target) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+function showShortcutsModal(allowedSections) {
+  const existing = document.getElementById("pos-shortcuts-modal");
+  if (existing) {
+    existing.remove();
+    return;
+  }
+
+  const navRows = allowedSections
+    .map(
+      (s, i) => `
+      <div class="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0 text-sm">
+        <span class="text-gray-700">${s.label}</span>
+        <kbd class="px-2 py-0.5 rounded bg-gray-100 border border-gray-200 font-mono text-xs font-bold text-gray-800">Alt + ${i + 1}</kbd>
+      </div>`
+    )
+    .join("");
+
+  const row = (label, keys) => `
+    <div class="flex items-center justify-between py-1.5 border-b border-gray-100 last:border-0 text-sm">
+      <span class="text-gray-700">${label}</span>
+      <kbd class="px-2 py-0.5 rounded bg-gray-100 border border-gray-200 font-mono text-xs font-bold text-gray-800">${keys}</kbd>
+    </div>`;
+
+  const overlay = document.createElement("div");
+  overlay.id = "pos-shortcuts-modal";
+  overlay.className = "fixed inset-0 bg-black/50 flex items-center justify-center p-4 fade-in z-[10002]";
+  overlay.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+        <h3 class="text-lg font-display font-bold text-gray-900"><i class="fa-solid fa-keyboard text-brand-mexican mr-2"></i>Atajos Rápidos de Teclado</h3>
+        <button id="close-shortcuts-btn" class="text-gray-400 hover:text-gray-700"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-widest text-brand-mexican mb-2">Caja (Cobrar)</h4>
+          ${row("Buscar / Escanear SKU", "F2  o  /")}
+          ${row("Enfocar Pagó con ($)", "F4")}
+          ${row("Activar / desactivar Envío", "F6")}
+          ${row("Pago en Efectivo", "F7")}
+          ${row("Pago con Terminal", "F8")}
+          ${row("Pago por Transferencia", "F9")}
+          ${row("Ejecutar Cobro", "F10  o  Ctrl+Enter")}
+          ${row("Sumar / restar al último ítem", "+  /  -")}
+          ${row("Vaciar venta actual", "Alt + Backspace")}
+          ${row("Imprimir / cerrar ticket", "P  /  Esc")}
+        </div>
+        <div class="space-y-5">
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-widest text-brand-mexican mb-2">Cambiar de pestaña</h4>
+            ${navRows}
+          </div>
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-widest text-brand-mexican mb-2">Catálogo y Formularios</h4>
+            ${row("Buscar producto / SKU", "F2  o  /")}
+            ${row("Nuevo Producto (admin)", "Alt + N")}
+            ${row("Guardar formulario abierto", "Ctrl + S")}
+            ${row("Abrir / cerrar esta guía", "F1  o  ?")}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const close = () => {
+    document.removeEventListener("keydown", onEsc);
+    overlay.remove();
+  };
+  const onEsc = (e) => {
+    if (e.key === "Escape") close();
+  };
+  document.addEventListener("keydown", onEsc);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) close();
+  });
+  overlay.querySelector("#close-shortcuts-btn").addEventListener("click", close);
+}
 
 function gateHtml() {
   return `
@@ -41,7 +126,20 @@ const SECTIONS = [
   { id: "ajustes", label: "Ajustes", icon: "fa-gear", create: createAjustesSection },
 ];
 
+let activeCleanup = null;
+onRouteChange((path) => {
+  if (path !== "/venta-local" && activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
+});
+
 export async function renderPosAccess(container) {
+  if (activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
+
   let unlocked = false;
   let userRole = "admin";
   try {
@@ -54,6 +152,10 @@ export async function renderPosAccess(container) {
   }
 
   function renderGate() {
+    if (activeCleanup) {
+      activeCleanup();
+      activeCleanup = null;
+    }
     container.innerHTML = gateHtml();
     const input = container.querySelector("#pin-input");
     const errorEl = container.querySelector("#pin-error");
@@ -90,18 +192,53 @@ export async function renderPosAccess(container) {
   function renderMain() {
     let activeSection = "cobrar";
     let sectionToken = 0;
-    const allowedSections = SECTIONS.filter(s => {
+    let currentSectionInstance = null;
+    const allowedSections = SECTIONS.filter((s) => {
       if (userRole === "employee" && (s.id === "dashboard" || s.id === "pedidos" || s.id === "ajustes" || s.id === "ticket")) {
         return false;
       }
       return true;
     });
 
+    function cleanupCurrentSection() {
+      if (currentSectionInstance && typeof currentSectionInstance.unmount === "function") {
+        currentSectionInstance.unmount();
+      }
+      currentSectionInstance = null;
+    }
+
+    const onGlobalKeydown = (e) => {
+      if (e.key === "F1" || (e.key === "?" && !isTypingTarget(e.target))) {
+        e.preventDefault();
+        showShortcutsModal(allowedSections);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const num = parseInt(e.key, 10);
+        if (num >= 1 && num <= allowedSections.length) {
+          e.preventDefault();
+          const targetSection = allowedSections[num - 1];
+          if (targetSection && targetSection.id !== activeSection) {
+            activeSection = targetSection.id;
+            render();
+          }
+        }
+      }
+    };
+    document.addEventListener("keydown", onGlobalKeydown);
+
+    activeCleanup = () => {
+      cleanupCurrentSection();
+      document.removeEventListener("keydown", onGlobalKeydown);
+      document.getElementById("pos-shortcuts-modal")?.remove();
+    };
+
     function render() {
+      cleanupCurrentSection();
       container.innerHTML = `
         <div class="min-h-screen bg-[#F4F4F9]">
           <header class="bg-white/80 backdrop-blur-md border-b border-gray-200/60 sticky top-0 z-30 shadow-sm">
-            <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-4 overflow-hidden">
+            <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 overflow-hidden">
               
               <!-- Logo / Título -->
               <h1 class="font-display font-bold text-gray-900 flex items-center gap-3 flex-shrink-0">
@@ -112,19 +249,34 @@ export async function renderPosAccess(container) {
               </h1>
               
               <!-- Navegación -->
-              <div class="flex items-center gap-2 overflow-x-auto flex-1 min-w-0 hide-scrollbar pb-1 -mb-1 px-2">
-                ${allowedSections.map(
-                  (s) => `
-                  <button data-section="${s.id}" title="${s.label}" class="section-btn flex-shrink-0 px-3 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 ${
-                    activeSection === s.id ? "bg-brand-mexican text-white shadow-md shadow-brand-mexican/20 scale-105" : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-                  }"><i class="fa-solid ${s.icon} sm:mr-2"></i><span class="hidden sm:inline">${s.label}</span></button>`
-                ).join("")}
+              <div class="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 hide-scrollbar pb-1 -mb-1 px-2">
+                ${allowedSections
+                  .map(
+                    (s, idx) => `
+                  <button data-section="${s.id}" title="${s.label} (Alt+${idx + 1})" class="section-btn flex-shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 flex items-center gap-1.5 ${
+                      activeSection === s.id ? "bg-brand-mexican text-white shadow-md shadow-brand-mexican/20" : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                    }">
+                    <i class="fa-solid ${s.icon}"></i>
+                    <span class="hidden sm:inline">${s.label}</span>
+                    <kbd class="hidden xl:inline text-[9px] font-mono px-1 py-0.5 rounded ${
+                      activeSection === s.id ? "bg-white/20 text-white" : "bg-gray-100 text-gray-400"
+                    }">${idx + 1}</kbd>
+                  </button>`
+                  )
+                  .join("")}
               </div>
 
-              <!-- Salir -->
-              <button id="logout-btn" title="Cerrar Sesión" class="flex-shrink-0 flex items-center gap-2 text-gray-400 hover:text-red-500 text-sm font-bold bg-gray-50 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors">
-                <i class="fa-solid fa-power-off"></i><span class="hidden lg:inline uppercase text-[10px] tracking-widest">Salir</span>
-              </button>
+              <!-- Atajos y Salir -->
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="shortcuts-help-btn" title="Atajos de teclado (F1 o ?)" class="hidden sm:flex items-center gap-1.5 text-gray-500 hover:text-brand-mexican text-xs font-bold bg-gray-50 hover:bg-brand-pink-light/20 px-3 py-2 rounded-xl transition-colors">
+                  <i class="fa-solid fa-keyboard"></i>
+                  <span class="hidden lg:inline uppercase text-[10px] tracking-widest">Atajos</span>
+                  <kbd class="text-[9px] font-mono bg-white border border-gray-200 px-1 rounded">?</kbd>
+                </button>
+                <button id="logout-btn" title="Cerrar Sesión" class="flex items-center gap-2 text-gray-400 hover:text-red-500 text-sm font-bold bg-gray-50 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors">
+                  <i class="fa-solid fa-power-off"></i><span class="hidden lg:inline uppercase text-[10px] tracking-widest">Salir</span>
+                </button>
+              </div>
             </div>
           </header>
           
@@ -137,6 +289,10 @@ export async function renderPosAccess(container) {
           activeSection = btn.dataset.section;
           render();
         });
+      });
+
+      container.querySelector("#shortcuts-help-btn")?.addEventListener("click", () => {
+        showShortcutsModal(allowedSections);
       });
 
       container.querySelector("#logout-btn").addEventListener("click", async () => {
@@ -156,10 +312,11 @@ export async function renderPosAccess(container) {
 
       const section = allowedSections.find((s) => s.id === activeSection) || allowedSections[0];
       if (activeSection !== section.id) activeSection = section.id;
-      
-      section.create(() => {
+
+      currentSectionInstance = section.create(() => {
         if (isCurrentSection()) renderGate();
-      }).mount(contentEl);
+      });
+      currentSectionInstance.mount(contentEl);
     }
 
     render();

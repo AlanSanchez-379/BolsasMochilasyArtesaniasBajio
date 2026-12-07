@@ -41,6 +41,36 @@ export function getNextSku(products) {
   return maxSku > 0 ? (maxSku + 1).toString() : "1000";
 }
 
+export function showToast(message, type = "success") {
+  const existing = document.getElementById("pos-toast");
+  if (existing) existing.remove();
+
+  const colors =
+    type === "error"
+      ? "bg-red-600 text-white"
+      : type === "info"
+        ? "bg-gray-900 text-white"
+        : "bg-emerald-600 text-white";
+  const icon =
+    type === "error"
+      ? "fa-circle-exclamation"
+      : type === "info"
+        ? "fa-circle-info"
+        : "fa-circle-check";
+
+  const toast = document.createElement("div");
+  toast.id = "pos-toast";
+  toast.className = `fixed bottom-5 right-5 z-[10001] ${colors} px-4 py-3 rounded-xl shadow-xl text-sm font-semibold flex items-center gap-2.5 fade-in max-w-sm`;
+  toast.innerHTML = `<i class="fa-solid ${icon}"></i><span></span>`;
+  toast.querySelector("span").textContent = message;
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add("opacity-0", "transition-opacity", "duration-300");
+    setTimeout(() => toast.remove(), 300);
+  }, 2600);
+}
+
 // Modal genérico para formularios largos (crear/editar producto o paquete) -- antes
 // estos formularios se insertaban en un panel debajo de la tabla, lo que con muchas
 // filas quedaba fuera de la vista y parecía que el botón "no hacía nada". Se cierra
@@ -50,7 +80,7 @@ export function openFormModal() {
   const overlay = document.createElement("div");
   overlay.className = "fixed inset-0 bg-black bg-opacity-50 flex items-start sm:items-center justify-center p-3 sm:p-6 fade-in overflow-y-auto";
   overlay.style.zIndex = "9999";
-  overlay.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-auto"></div>`;
+  overlay.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl my-auto"></div>`;
   document.body.appendChild(overlay);
 
   const close = () => {

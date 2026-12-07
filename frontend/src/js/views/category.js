@@ -5,7 +5,7 @@ import { bindNavLinks } from "../dom.js";
 import { currentRenderToken, navigate } from "../router.js";
 import { getCategories } from "../catalogCache.js";
 
-const SPECIAL_CATEGORIES = { Ofertas: "Ofertas", Paquetes: "Paquetes Emprendedores", Nuevos: "Nuevos Productos", Halloween: "Colección Halloween" };
+const SPECIAL_CATEGORIES = { Ofertas: "Ofertas", Paquetes: "Paquetes Emprendedores", Nuevos: "Nuevos Productos" };
 
 // Subcategorías vigentes por categoría (Bolsas/Mochilas admiten Tricombo, el resto no).
 // Para categorías fuera de este mapa (p. ej. "Todos") se derivan de los productos cargados.
