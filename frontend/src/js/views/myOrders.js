@@ -2,6 +2,11 @@ import { api } from "../api.js";
 import { state as appState } from "../state.js";
 import { bindNavLinks } from "../dom.js";
 import { navigate, currentRenderToken } from "../router.js";
+import { escapeHtml } from "../html.js";
+
+function safeHttpUrl(url) {
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+}
 
 const currencyFormatter = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 function money(n) {
@@ -49,23 +54,24 @@ function voucherWidgetHtml(order) {
 
 function orderCardHtml(order) {
   const badge = STATUS_COLORS[order.status] || "bg-gray-100 text-gray-700";
+  const trackingUrl = safeHttpUrl(order.shipping.tracking_url_provider);
   return `
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
         <div>
-          <p class="text-lg font-bold">${order.order_number}</p>
+          <p class="text-lg font-bold">${escapeHtml(order.order_number)}</p>
           <p class="text-sm text-gray-500">${new Date(order.created_at).toLocaleString("es-MX")}</p>
         </div>
-        <span class="px-3 py-1 rounded-full text-sm font-semibold ${badge}">${order.status}</span>
+        <span class="px-3 py-1 rounded-full text-sm font-semibold ${badge}">${escapeHtml(order.status)}</span>
       </div>
       <div class="space-y-1 mb-4">
         ${order.items
           .filter((i) => !i.bundle_parent_item_id)
-          .map((i) => `<p class="text-sm text-gray-600">${i.quantity}x ${i.product_name} <span class="text-gray-400">(${i.variant_color})</span></p>`)
+          .map((i) => `<p class="text-sm text-gray-600">${i.quantity}x ${escapeHtml(i.product_name)} <span class="text-gray-400">(${escapeHtml(i.variant_color)})</span></p>`)
           .join("")}
       </div>
       <div class="flex justify-between items-center border-t pt-4">
-        <span class="text-gray-500">Envío: ${carrierLabel(order.shipping.carrier)}</span>
+        <span class="text-gray-500">Envío: ${escapeHtml(carrierLabel(order.shipping.carrier))}</span>
         <span class="text-xl font-bold text-brand-blue-dark">${money(order.total)}</span>
       </div>
       ${
@@ -90,8 +96,8 @@ function orderCardHtml(order) {
       ${
         order.shipping.tracking_number
           ? `<p class="text-sm text-gray-600 mt-2">
-              <i class="fa-solid fa-truck mr-1"></i>Guía: <strong>${order.shipping.tracking_number}</strong>
-              ${order.shipping.tracking_url_provider ? ` — <a href="${order.shipping.tracking_url_provider}" target="_blank" class="text-brand-blue-dark underline">Rastrear</a>` : ""}
+              <i class="fa-solid fa-truck mr-1"></i>Guía: <strong>${escapeHtml(order.shipping.tracking_number)}</strong>
+              ${trackingUrl ? ` — <a href="${escapeHtml(trackingUrl)}" target="_blank" rel="noopener" class="text-brand-blue-dark underline">Rastrear</a>` : ""}
             </p>`
           : ""
       }

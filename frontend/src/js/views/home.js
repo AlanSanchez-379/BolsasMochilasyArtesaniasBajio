@@ -1,21 +1,10 @@
 import { api } from "../api.js";
-import { productCardHtml, findHalloweenVariantImage } from "../components/productCard.js";
+import { productCardHtml } from "../components/productCard.js";
 import { bindNavLinks } from "../dom.js";
 import { currentRenderToken } from "../router.js";
 import { getSettings, primeSettingsCache } from "../settingsCache.js";
 import { getCategories, getCachedOrFetch, primeCategoriesCache } from "../catalogCache.js";
-import { optimizeSupabaseImageUrl } from "../html.js";
-
-const HALLOWEEN_KEYWORDS = [
-  "halloween",
-  "calavera",
-  "calabaza",
-  "chuky",
-  "jack",
-  "cadaver",
-  "coraline",
-  "harry potter",
-];
+import { escapeHtml, optimizeSupabaseImageUrl } from "../html.js";
 
 function categoryIconClass(name) {
   const key = name.toLowerCase();
@@ -27,7 +16,7 @@ function categoryIconClass(name) {
   return "fa-bag-shopping";
 }
 
-function paint(container, { categories, bundles, bestsellers, settings, halloweenProducts }) {
+function paint(container, { categories, bundles, bestsellers, settings }) {
   const bannerSrcOrig = settings.banner_url || "https://placehold.co/1200x500/ffffff/FE81D4?text=Emprende+Con+Nosotros";
   const bannerSrc = optimizeSupabaseImageUrl(bannerSrcOrig, 1600, 700);
 
@@ -36,7 +25,7 @@ function paint(container, { categories, bundles, bestsellers, settings, hallowee
 
       <div class="relative w-full min-h-[360px] md:h-[70vh] md:min-h-[500px] mt-6 mb-12 md:mb-24 rounded-3xl overflow-hidden shadow-2xl group">
         <div class="absolute inset-0 bg-gradient-to-r from-gray-900/80 to-transparent z-10"></div>
-        <img src="${bannerSrc}" width="1600" height="700" alt="Colección de bolsas artesanales del Bajío" fetchpriority="high" decoding="async" class="absolute inset-0 w-full h-full object-cover z-0 opacity-100 group-hover:scale-105 transition-transform duration-1000 ease-in-out" />
+        <img src="${escapeHtml(bannerSrc)}" width="1600" height="700" alt="Colección de bolsas artesanales del Bajío" fetchpriority="high" decoding="async" class="absolute inset-0 w-full h-full object-cover z-0 opacity-100 group-hover:scale-105 transition-transform duration-1000 ease-in-out" />
         <div class="relative z-20 flex items-center h-full max-w-3xl px-4 py-6 md:px-16 animate-fade-in-up">
           <div class="glass-dark p-5 md:p-12 rounded-2xl max-w-lg border-l-4 border-l-brand-salmon">
             <h1 class="text-3xl md:text-5xl font-display font-bold text-white mb-6 leading-tight">Inicia tu negocio hoy con <span class="text-brand-salmon">precios de fábrica</span></h1>
@@ -57,27 +46,6 @@ function paint(container, { categories, bundles, bestsellers, settings, hallowee
           innovadores en bolsas, mochilas, carteras, monederos y cosmetiqueras.
         </p>
       </div>
-
-      ${
-        halloweenProducts && halloweenProducts.length
-          ? `
-      <div class="mb-24">
-        <div class="flex items-center justify-center gap-4 mb-12">
-          <i class="fa-solid fa-ghost text-orange-600 text-2xl"></i>
-          <h2 class="text-3xl md:text-5xl font-display font-bold text-center text-brand-mexican tracking-tight">COLECCIÓN HALLOWEEN</h2>
-          <i class="fa-solid fa-spider text-purple-600 text-2xl"></i>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-8">
-          ${halloweenProducts.slice(0, 4).map((p) => productCardHtml(p, findHalloweenVariantImage(p))).join("")}
-        </div>
-        <div class="mt-12 text-center">
-          <button data-nav="/categoria/Halloween" class="bg-brand-mexican hover:bg-gray-900 text-white font-bold py-3 px-8 rounded-full transition-colors shadow-md hover:shadow-lg uppercase text-sm tracking-wider">
-            Ver Toda la Colección
-          </button>
-        </div>
-      </div>`
-          : ""
-      }
 
       ${
         bestsellers.length
@@ -103,7 +71,7 @@ function paint(container, { categories, bundles, bestsellers, settings, hallowee
               <div class="w-16 h-16 rounded-full bg-brand-pink-light/30 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
                 <i class="fa-solid ${categoryIconClass(cat.name)} text-2xl text-brand-mexican"></i>
               </div>
-              <span class="font-display font-bold text-xs text-center uppercase tracking-widest text-gray-800 group-hover:text-brand-mexican z-10">${cat.name}</span>
+              <span class="font-display font-bold text-xs text-center uppercase tracking-widest text-gray-800 group-hover:text-brand-mexican z-10">${escapeHtml(cat.name)}</span>
             </div>`
             )
             .join("")}
@@ -141,13 +109,11 @@ async function loadHomeDataLegacy() {
     { products: bundles },
     { products: bestsellers },
     settings,
-    { products: halloweenProducts },
   ] = await Promise.all([
     getCategories(),
     api.getProducts({ is_bundle: "true" }),
     api.getBestsellers(4),
     getSettings(),
-    api.getProducts({ search_any: HALLOWEEN_KEYWORDS.join(",") }),
   ]);
 
   return {
@@ -155,7 +121,6 @@ async function loadHomeDataLegacy() {
     bundles,
     bestsellers,
     settings,
-    halloweenProducts: halloweenProducts || [],
   };
 }
 
@@ -169,7 +134,6 @@ async function loadHomeData() {
       bundles: data.bundles || [],
       bestsellers: data.bestsellers || [],
       settings: data.settings || {},
-      halloweenProducts: data.halloween_products || [],
     };
   } catch (err) {
     // Fallback automático si el backend todavía no expone /api/home (despliegue progresivo o mocks de pruebas).

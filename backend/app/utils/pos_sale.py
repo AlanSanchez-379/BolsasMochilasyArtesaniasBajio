@@ -57,23 +57,30 @@ def execute_pos_sale(items_payload, payment_method, customer_name, shipping=None
         for v in ProductVariant.query.filter(ProductVariant.id.in_(variant_ids)).with_for_update().all()
     }
 
-    # Mayoreo combinado: igual que en la web, el precio por volumen se decide sumando
-    # las piezas de productos normales de la MISMA línea (subcategory) en esta venta --
-    # no se puede combinar animado con yute para alcanzar el mínimo. Los paquetes tienen
-    # precio fijo (igual que "Surtido al azar" en la web) y no participan en esa suma.
-    combined_qty_by_subcategory = {}
+    # Mayoreo combinado: igual que en la web y en cobrar.js, el precio por volumen se
+    # decide sumando las piezas de productos normales de la MISMA línea
+    # (Categoría + Tipo de Estampado) en esta venta. Los paquetes tienen precio fijo.
+    combined_qty_by_line = {}
     for item in items_payload:
         v = variants.get(item.get("variant_id"))
         if v and not v.product.is_bundle:
-            combined_qty_by_subcategory[v.product.subcategory] = combined_qty_by_subcategory.get(
-                v.product.subcategory, 0
-            ) + int(item.get("quantity") or 0)
+            try:
+                qty = int(item.get("quantity") or 0)
+            except (TypeError, ValueError):
+                raise PosSaleError(f"Cantidad inválida para {v.product.name}.")
+            if qty < 1:
+                raise PosSaleError(f"Cantidad inválida para {v.product.name}.")
+            line_key = (v.product.category_id, v.product.print_type)
+            combined_qty_by_line[line_key] = combined_qty_by_line.get(line_key, 0) + qty
 
     order_items = []
     subtotal = 0.0
     for item in items_payload:
         variant = variants.get(item.get("variant_id"))
-        quantity = int(item.get("quantity") or 0)
+        try:
+            quantity = int(item.get("quantity") or 0)
+        except (TypeError, ValueError):
+            raise PosSaleError("Cantidad inválida en uno de los productos.")
         if variant is None:
             raise PosSaleError("Uno de los productos seleccionados ya no existe.")
         if quantity < 1:
@@ -90,7 +97,8 @@ def execute_pos_sale(items_payload, payment_method, customer_name, shipping=None
         elif price_tier in PRICE_TIER_FIELDS:
             unit_price = float(getattr(variant.product, PRICE_TIER_FIELDS[price_tier]))
         else:
-            combined_qty = combined_qty_by_subcategory.get(variant.product.subcategory, quantity)
+            line_key = (variant.product.category_id, variant.product.print_type)
+            combined_qty = combined_qty_by_line.get(line_key, quantity)
             unit_price = float(variant.product.price_for_quantity(combined_qty))
         cost_price = float(variant.product.cost_price) if variant.product.cost_price is not None else None
         variant.stock -= quantity
@@ -144,8 +152,8 @@ def execute_pos_sale(items_payload, payment_method, customer_name, shipping=None
     db.session.add(order)
     try:
         db.session.commit()
-    except IntegrityError as e:
+    except IntegrityError:
         db.session.rollback()
-        raise PosSaleError(f"Error al registrar la venta: {e.orig}")
+        raise PosSaleError("No se pudo registrar la venta por un conflicto de datos. Intenta de nuevo.")
 
     return order

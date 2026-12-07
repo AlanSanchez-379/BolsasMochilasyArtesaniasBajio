@@ -1,5 +1,6 @@
 import datetime
-from sqlalchemy.sql import func
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from sqlalchemy.orm import aliased
 from app.extensions import db
 from app.models import (
     Order,
@@ -11,16 +12,28 @@ from app.models import (
     PENDING_ORDER_STATUSES,
 )
 
+try:
+    MEXICO_TZ = ZoneInfo("America/Mexico_City")
+except ZoneInfoNotFoundError:
+    MEXICO_TZ = datetime.timezone(datetime.timedelta(hours=-6))
+
 
 def _profit_sum(order_query):
     """Utilidad estimada = sum((precio_venta - costo) * cantidad) sobre las líneas de
-    las órdenes de order_query. Líneas sin costo capturado (ventas de antes de esta
-    función, o productos sin costo registrado) cuentan como costo $0."""
+    las órdenes de order_query. Si un paquete tiene ítems hijos (bundle_custom /
+    bundle_fixed), el costo real viene de los hijos y no se vuelve a restar el
+    cost_price del paquete padre para evitar doble descuento."""
     order_ids = order_query.with_entities(Order.id)
+    child_alias = aliased(OrderItem)
+    has_children = db.session.query(child_alias.id).filter(child_alias.bundle_parent_item_id == OrderItem.id).exists()
+    effective_cost = db.case(
+        (has_children, 0),
+        else_=db.func.coalesce(OrderItem.cost_price, 0),
+    )
     return (
         db.session.query(
             db.func.coalesce(
-                db.func.sum((OrderItem.unit_price - db.func.coalesce(OrderItem.cost_price, 0)) * OrderItem.quantity), 0
+                db.func.sum((OrderItem.unit_price - effective_cost) * OrderItem.quantity), 0
             )
         )
         .filter(OrderItem.order_id.in_(order_ids))
@@ -32,25 +45,28 @@ def get_admin_stats_data(period="all"):
     """Estadísticas del negocio: ganancias/utilidad totales y por canal, alertas de
     stock bajo, pedidos pendientes de validar, y pedidos recientes. Compartido entre
     el panel de admin completo y el dashboard de la liga de venta local (/venta-local)."""
-    
+
     successful = Order.query.filter(Order.status.in_(SUCCESSFUL_ORDER_STATUSES))
-    
-    # Filtrar por periodo si se especifica
+
+    # Filtrar por periodo usando hora local de México (UTC-6) convertida a UTC.
     if period != "all":
-        now = datetime.datetime.utcnow()
+        now_local = datetime.datetime.now(MEXICO_TZ)
         if period == "day":
-            start_date = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            start_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
         elif period == "week":
-            start_date = now.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(days=now.weekday())
+            start_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0) - datetime.timedelta(
+                days=now_local.weekday()
+            )
         elif period == "month":
-            start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            start_local = now_local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         elif period == "year":
-            start_date = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            start_local = now_local.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
         else:
-            start_date = None
-            
-        if start_date:
-            successful = successful.filter(Order.created_at >= start_date)
+            start_local = None
+
+        if start_local:
+            start_utc = start_local.astimezone(datetime.timezone.utc)
+            successful = successful.filter(Order.created_at >= start_utc)
 
     total_earnings = successful.with_entities(db.func.coalesce(db.func.sum(Order.total), 0)).scalar()
     total_sales = successful.count()

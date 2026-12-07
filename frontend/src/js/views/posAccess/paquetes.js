@@ -3,6 +3,7 @@ import { showConfirmModal } from "../../components/confirmModal.js";
 import { getCategories } from "../../catalogCache.js";
 import { renderVariantsSection, renderNewVariantsBuilder } from "../../components/productVariants.js";
 import { money, openFormModal, getNextSku } from "./shared.js";
+import { escapeHtml } from "../../html.js";
 
 // --- Sección "Paquetes": CRUD completo de productos is_bundle=true. ---
 export function createPaquetesSection(onUnauthorized) {
@@ -33,6 +34,7 @@ export function createPaquetesSection(onUnauthorized) {
       let viewMode = "list";
 
       function render() {
+        const isAdmin = window.posRole !== "employee";
         container.innerHTML = `
           <div class="flex justify-between items-center mb-4">
             <p class="text-gray-500 font-medium">${bundles.length} paquete${bundles.length === 1 ? "" : "s"}</p>
@@ -41,9 +43,10 @@ export function createPaquetesSection(onUnauthorized) {
                 <button id="view-list-btn" class="${viewMode === 'list' ? 'bg-white shadow-sm text-brand-mexican' : 'text-gray-500 hover:text-gray-700'} px-3 py-1.5 rounded-md text-sm transition-all"><i class="fa-solid fa-list"></i></button>
                 <button id="view-grid-btn" class="${viewMode === 'grid' ? 'bg-white shadow-sm text-brand-mexican' : 'text-gray-500 hover:text-gray-700'} px-3 py-1.5 rounded-md text-sm transition-all"><i class="fa-solid fa-border-all"></i></button>
               </div>
+              ${isAdmin ? `
               <button id="new-bundle-btn" class="bg-brand-mexican text-white px-5 py-2 rounded-full font-semibold hover:opacity-90">
                 <i class="fa-solid fa-plus mr-2"></i>Nuevo Paquete
-              </button>
+              </button>` : ""}
             </div>
           </div>
 
@@ -56,25 +59,26 @@ export function createPaquetesSection(onUnauthorized) {
                   <th class="px-4 py-3">Estampado</th>
                   <th class="px-4 py-3">Precio</th>
                   <th class="px-4 py-3">Piezas totales</th>
-                  <th class="px-4 py-3"></th>
+                  ${isAdmin ? '<th class="px-4 py-3"></th>' : ''}
                 </tr>
               </thead>
               <tbody>
                 ${
                   bundles.length === 0
-                    ? `<tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Todavía no hay paquetes creados.</td></tr>`
+                    ? `<tr><td colspan="${isAdmin ? 5 : 4}" class="px-4 py-8 text-center text-gray-400">Todavía no hay paquetes creados.</td></tr>`
                     : bundles
                         .map(
                           (b) => `
                     <tr class="border-t border-gray-100 hover:bg-gray-50/50 transition-colors">
-                      <td class="px-4 py-3 font-semibold">${b.name}</td>
-                      <td class="px-4 py-3 text-sm">${b.print_type || "Yute"}</td>
+                      <td class="px-4 py-3 font-semibold">${escapeHtml(b.name)}</td>
+                      <td class="px-4 py-3 text-sm">${escapeHtml(b.print_type || "Yute")}</td>
                       <td class="px-4 py-3">${money(b.price_normal)}</td>
                       <td class="px-4 py-3">${b.bundle_limit ?? "-"}</td>
+                      ${isAdmin ? `
                       <td class="px-4 py-3 text-right">
-                        <button data-edit="${b.id}" class="text-brand-mexican font-semibold hover:underline mr-3 text-sm">Editar</button>
-                        <button data-delete="${b.id}" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
-                      </td>
+                        <button data-edit="${escapeHtml(b.id)}" class="text-brand-mexican font-semibold hover:underline mr-3 text-sm">Editar</button>
+                        <button data-delete="${escapeHtml(b.id)}" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+                      </td>` : ''}
                     </tr>`
                         )
                         .join("")
@@ -89,15 +93,16 @@ export function createPaquetesSection(onUnauthorized) {
               return `
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col group relative hover:shadow-md transition-shadow">
                   <div class="aspect-square bg-gray-50 relative">
-                    ${imageUrl ? `<img src="${imageUrl}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform" />` : '<div class="flex items-center justify-center h-full text-gray-300"><i class="fa-solid fa-box text-3xl"></i></div>'}
+                    ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform" />` : '<div class="flex items-center justify-center h-full text-gray-300"><i class="fa-solid fa-box text-3xl"></i></div>'}
+                    ${isAdmin ? `
                     <div class="absolute top-2 right-2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button data-edit="${b.id}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-brand-mexican hover:bg-white"><i class="fa-solid fa-pen text-xs"></i></button>
-                      <button data-delete="${b.id}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-red-500 hover:bg-white hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                    </div>
+                      <button data-edit="${escapeHtml(b.id)}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-brand-mexican hover:bg-white"><i class="fa-solid fa-pen text-xs"></i></button>
+                      <button data-delete="${escapeHtml(b.id)}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-red-500 hover:bg-white hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    </div>` : ''}
                   </div>
                   <div class="p-3 flex flex-col flex-1">
-                    <p class="text-[9px] font-bold text-brand-blue uppercase tracking-widest mb-1 truncate">${b.print_type || "Yute"}</p>
-                    <h4 class="font-bold text-gray-900 text-xs leading-tight mb-2 flex-1">${b.name}</h4>
+                    <p class="text-[9px] font-bold text-brand-blue uppercase tracking-widest mb-1 truncate">${escapeHtml(b.print_type || "Yute")}</p>
+                    <h4 class="font-bold text-gray-900 text-xs leading-tight mb-2 flex-1">${escapeHtml(b.name)}</h4>
                     <div class="flex justify-between items-end mt-auto pt-2 border-t border-gray-50">
                       <div>
                         <p class="font-bold text-gray-900 text-sm">${money(b.price_normal)}</p>
@@ -123,7 +128,7 @@ export function createPaquetesSection(onUnauthorized) {
           render();
         });
 
-        container.querySelector("#new-bundle-btn").addEventListener("click", () => {
+        container.querySelector("#new-bundle-btn")?.addEventListener("click", () => {
           openBundleModal(null);
         });
         container.querySelectorAll("[data-edit]").forEach((btn) => {

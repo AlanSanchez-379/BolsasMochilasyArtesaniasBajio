@@ -3,6 +3,7 @@ import { showConfirmModal } from "../../components/confirmModal.js";
 import { getCategories } from "../../catalogCache.js";
 import { renderVariantsSection, renderNewVariantsBuilder } from "../../components/productVariants.js";
 import { money, marginHtml, openFormModal, getNextSku } from "./shared.js";
+import { escapeHtml } from "../../html.js";
 
 // --- Sección "Catálogo": CRUD completo de productos (no paquetes), con costo/margen
 // visibles en la tabla -- absorbe lo que antes era la tabla de solo lectura "Inventario". ---
@@ -43,22 +44,23 @@ export function createCatalogoSection(onUnauthorized) {
 
       function render() {
         const visible = filteredProducts();
+        const isAdmin = window.posRole !== "employee";
 
         container.innerHTML = `
           <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <div class="flex flex-wrap gap-3">
               <select id="filter-category" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
                 <option value="Todas">Todas las categorías</option>
-                ${categories.map((c) => `<option value="${c.name}" ${filterCategory === c.name ? "selected" : ""}>${c.name}</option>`).join("")}
+                ${categories.map((c) => `<option value="${escapeHtml(c.name)}" ${filterCategory === c.name ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}
               </select>
               <select id="filter-subcategory" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
                 <option value="Todas">Todas las subcategorías</option>
                 <option value="Ninguna">(Ninguna)</option>
-                ${subcategories.map((s) => `<option value="${s}" ${filterSubcategory === s ? "selected" : ""}>${s}</option>`).join("")}
+                ${subcategories.map((s) => `<option value="${escapeHtml(s)}" ${filterSubcategory === s ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}
               </select>
               <select id="filter-print-type" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
                 <option value="Todos">Todos los estampados</option>
-                ${print_types.map((p) => `<option value="${p}" ${filterPrintType === p ? "selected" : ""}>${p}</option>`).join("")}
+                ${print_types.map((p) => `<option value="${escapeHtml(p)}" ${filterPrintType === p ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}
               </select>
             </div>
             <div class="flex items-center gap-3">
@@ -66,9 +68,10 @@ export function createCatalogoSection(onUnauthorized) {
                 <button id="view-list-btn" class="${viewMode === 'list' ? 'bg-white shadow-sm text-brand-mexican' : 'text-gray-500 hover:text-gray-700'} px-3 py-1.5 rounded-md text-sm transition-all"><i class="fa-solid fa-list"></i></button>
                 <button id="view-grid-btn" class="${viewMode === 'grid' ? 'bg-white shadow-sm text-brand-mexican' : 'text-gray-500 hover:text-gray-700'} px-3 py-1.5 rounded-md text-sm transition-all"><i class="fa-solid fa-border-all"></i></button>
               </div>
+              ${isAdmin ? `
               <button id="new-product-btn" class="bg-brand-mexican text-white px-5 py-2 rounded-full font-semibold hover:opacity-90">
                 <i class="fa-solid fa-plus mr-2"></i>Nuevo Producto
-              </button>
+              </button>` : ""}
             </div>
           </div>
           <p class="text-gray-500 mb-4 text-sm font-medium">${visible.length} de ${products.length} productos</p>
@@ -82,11 +85,11 @@ export function createCatalogoSection(onUnauthorized) {
                   <th class="px-4 py-3">Categoría</th>
                   <th class="px-4 py-3">Subcategoría</th>
                   <th class="px-4 py-3">Estampado</th>
-                  ${window.posRole !== "employee" ? '<th class="px-4 py-3">Costo</th>' : ''}
+                  ${isAdmin ? '<th class="px-4 py-3">Costo</th>' : ''}
                   <th class="px-4 py-3">Precio</th>
-                  ${window.posRole !== "employee" ? '<th class="px-4 py-3">Margen</th>' : ''}
+                  ${isAdmin ? '<th class="px-4 py-3">Margen</th>' : ''}
                   <th class="px-4 py-3">Stock total</th>
-                  <th class="px-4 py-3"></th>
+                  ${isAdmin ? '<th class="px-4 py-3"></th>' : ''}
                 </tr>
               </thead>
               <tbody>
@@ -95,18 +98,19 @@ export function createCatalogoSection(onUnauthorized) {
                     const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
                     return `
                     <tr class="border-t border-gray-100 hover:bg-gray-50/50 transition-colors">
-                      <td class="px-4 py-3 font-semibold">${p.name}${p.is_on_sale ? ' <span class="bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded ml-1">OFERTA</span>' : ""}</td>
-                      <td class="px-4 py-3 text-sm">${p.category}</td>
-                      <td class="px-4 py-3 text-sm">${p.subcategory || "—"}</td>
-                      <td class="px-4 py-3 text-sm">${p.print_type || "—"}</td>
-                      ${window.posRole !== "employee" ? `<td class="px-4 py-3 text-sm text-gray-500">${p.cost_price != null ? money(p.cost_price) : "—"}</td>` : ''}
+                      <td class="px-4 py-3 font-semibold">${escapeHtml(p.name)}${p.is_on_sale ? ' <span class="bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded ml-1">OFERTA</span>' : ""}</td>
+                      <td class="px-4 py-3 text-sm">${escapeHtml(p.category)}</td>
+                      <td class="px-4 py-3 text-sm">${escapeHtml(p.subcategory || "—")}</td>
+                      <td class="px-4 py-3 text-sm">${escapeHtml(p.print_type || "—")}</td>
+                      ${isAdmin ? `<td class="px-4 py-3 text-sm text-gray-500">${p.cost_price != null ? money(p.cost_price) : "—"}</td>` : ''}
                       <td class="px-4 py-3">${p.is_on_sale ? `<span class="line-through text-gray-400 text-xs">${money(p.price_normal)}</span> <span class="text-red-500 font-bold">${money(p.sale_price)}</span>` : money(p.price_normal)}</td>
-                      ${window.posRole !== "employee" ? `<td class="px-4 py-3">${marginHtml(p)}</td>` : ''}
+                      ${isAdmin ? `<td class="px-4 py-3">${marginHtml(p)}</td>` : ''}
                       <td class="px-4 py-3">${stock === 0 ? '<span class="text-red-500 font-bold text-xs">AGOTADO</span>' : stock}</td>
+                      ${isAdmin ? `
                       <td class="px-4 py-3 text-right">
-                        <button data-edit="${p.id}" class="text-brand-mexican font-semibold hover:underline mr-3 text-sm">Editar</button>
-                        <button data-delete="${p.id}" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
-                      </td>
+                        <button data-edit="${escapeHtml(p.id)}" class="text-brand-mexican font-semibold hover:underline mr-3 text-sm">Editar</button>
+                        <button data-delete="${escapeHtml(p.id)}" class="text-red-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+                      </td>` : ''}
                     </tr>`;
                   })
                   .join("")}
@@ -121,24 +125,25 @@ export function createCatalogoSection(onUnauthorized) {
               return `
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col group relative hover:shadow-md transition-shadow">
                   <div class="aspect-square bg-gray-50 relative">
-                    ${imageUrl ? `<img src="${imageUrl}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform" />` : '<div class="flex items-center justify-center h-full text-gray-300"><i class="fa-solid fa-image text-3xl"></i></div>'}
+                    ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform" />` : '<div class="flex items-center justify-center h-full text-gray-300"><i class="fa-solid fa-image text-3xl"></i></div>'}
                     ${p.is_on_sale ? '<span class="absolute top-2 left-2 bg-gradient-to-r from-red-500 to-rose-600 text-white text-[9px] font-bold px-2 py-0.5 rounded shadow-sm">OFERTA</span>' : ''}
                     ${stock === 0 ? '<span class="absolute inset-0 bg-white/70 backdrop-blur-[2px] flex items-center justify-center font-black text-gray-800 tracking-widest text-xs uppercase">Agotado</span>' : ''}
+                    ${isAdmin ? `
                     <div class="absolute top-2 right-2 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button data-edit="${p.id}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-brand-mexican hover:bg-white"><i class="fa-solid fa-pen text-xs"></i></button>
-                      <button data-delete="${p.id}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-red-500 hover:bg-white hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                    </div>
+                      <button data-edit="${escapeHtml(p.id)}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-brand-mexican hover:bg-white"><i class="fa-solid fa-pen text-xs"></i></button>
+                      <button data-delete="${escapeHtml(p.id)}" class="w-8 h-8 rounded-full bg-white/90 backdrop-blur shadow flex items-center justify-center text-red-500 hover:bg-white hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    </div>` : ''}
                   </div>
                   <div class="p-3 flex flex-col flex-1">
-                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 truncate">${p.category}</p>
-                    <h4 class="font-bold text-gray-900 text-xs leading-tight mb-2 flex-1">${p.name}</h4>
+                    <p class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1 truncate">${escapeHtml(p.category)}</p>
+                    <h4 class="font-bold text-gray-900 text-xs leading-tight mb-2 flex-1">${escapeHtml(p.name)}</h4>
                     <div class="flex justify-between items-end mt-auto pt-2 border-t border-gray-50">
                       <div>
                         ${p.is_on_sale ? `<p class="text-[9px] text-gray-400 line-through">${money(p.price_normal)}</p><p class="text-red-500 font-bold text-sm">${money(p.sale_price)}</p>` : `<p class="font-bold text-gray-900 text-sm">${money(p.price_normal)}</p>`}
                       </div>
                       <div class="text-right">
                         <p class="text-[10px] ${stock === 0 ? 'text-red-500 font-bold' : 'text-gray-500 font-medium'}">${stock === 0 ? 'AGOTADO' : `${stock} pzas`}</p>
-                        ${window.posRole !== "employee" && p.cost_price != null ? `<p class="text-[9px] text-gray-400 font-bold mt-0.5" title="Costo">C: ${money(p.cost_price)}</p>` : ''}
+                        ${isAdmin && p.cost_price != null ? `<p class="text-[9px] text-gray-400 font-bold mt-0.5" title="Costo">C: ${money(p.cost_price)}</p>` : ''}
                       </div>
                     </div>
                   </div>
@@ -170,7 +175,7 @@ export function createCatalogoSection(onUnauthorized) {
           render();
         });
 
-        container.querySelector("#new-product-btn").addEventListener("click", () => {
+        container.querySelector("#new-product-btn")?.addEventListener("click", () => {
           openProductModal(null);
         });
         container.querySelectorAll("[data-edit]").forEach((btn) => {

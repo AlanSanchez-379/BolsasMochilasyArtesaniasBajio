@@ -96,17 +96,37 @@ export const api = {
 // ÚNICA superficie administrativa del sitio (el panel /admin con cuentas de Supabase
 // se retiró por completo). No usa request()/handleUnauthorized() porque un 401 aquí
 // debe regresar al prompt de PIN, no mandar al login de clientes.
+function getPosToken() {
+  // Preferimos sessionStorage (expira al cerrar la pestaña y reduce exposición frente a localStorage).
+  try {
+    const token = sessionStorage.getItem("pos_token");
+    if (token) return token;
+    const legacy = localStorage.getItem("pos_token");
+    if (legacy) {
+      sessionStorage.setItem("pos_token", legacy);
+      localStorage.removeItem("pos_token");
+      return legacy;
+    }
+  } catch {
+    // ignorar en entornos sin storage
+  }
+  return null;
+}
+
 async function posAccessFetch(path, options = {}) {
-  const headers = { "Content-Type": "application/json" };
-  const token = localStorage.getItem("pos_token");
+  const hasBody = options.body !== undefined;
+  const headers = {
+    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+  };
+  const token = getPosToken();
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  
+
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
-    headers: { ...headers, ...(options.headers || {}) },
     ...options,
+    headers: { ...headers, ...(options.headers || {}) },
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -119,7 +139,7 @@ async function posAccessFetch(path, options = {}) {
 
 async function posAccessUpload(path, formData) {
   const headers = {};
-  const token = localStorage.getItem("pos_token");
+  const token = getPosToken();
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }

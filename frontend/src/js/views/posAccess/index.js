@@ -66,7 +66,8 @@ export async function renderPosAccess(container) {
       try {
         const res = await posAccessApi.login(input.value);
         if (res.token) {
-          localStorage.setItem("pos_token", res.token);
+          sessionStorage.setItem("pos_token", res.token);
+          localStorage.removeItem("pos_token");
         }
         userRole = res.role || "admin";
         window.posRole = userRole;
@@ -90,7 +91,7 @@ export async function renderPosAccess(container) {
     let activeSection = "cobrar";
     let sectionToken = 0;
     const allowedSections = SECTIONS.filter(s => {
-      if (userRole === "employee" && (s.id === "dashboard" || s.id === "ajustes" || s.id === "ticket")) {
+      if (userRole === "employee" && (s.id === "dashboard" || s.id === "pedidos" || s.id === "ajustes" || s.id === "ticket")) {
         return false;
       }
       return true;
@@ -139,9 +140,14 @@ export async function renderPosAccess(container) {
       });
 
       container.querySelector("#logout-btn").addEventListener("click", async () => {
+        sessionStorage.removeItem("pos_token");
         localStorage.removeItem("pos_token");
-        await posAccessApi.logout();
-        renderGate();
+        window.posRole = null;
+        try {
+          await posAccessApi.logout();
+        } finally {
+          renderGate();
+        }
       });
 
       const contentEl = container.querySelector("#pos-access-content");

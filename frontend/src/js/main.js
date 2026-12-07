@@ -10,6 +10,7 @@ import { renderCheckout } from "./views/checkout.js";
 import { renderLogin } from "./views/login.js";
 import { renderRegister } from "./views/register.js";
 import { renderAuthCallback } from "./views/authCallback.js";
+import { renderUpdatePassword } from "./views/updatePassword.js";
 import { renderMyOrders } from "./views/myOrders.js";
 import { renderPosAccess } from "./views/posAccess/index.js";
 import { renderShippingPolicy, renderPrivacyPolicy, renderTerms } from "./views/legal.js";
@@ -74,6 +75,7 @@ route("/checkout", async () => {
 route("/login", () => renderLogin(view));
 route("/registro", () => renderRegister(view));
 route("/auth/callback", () => renderAuthCallback(view));
+route("/auth/update-password", () => renderUpdatePassword(view));
 route("/mis-pedidos", async () => {
   await authReady;
   return renderMyOrders(view);
@@ -84,3 +86,9 @@ route("/terminos-y-condiciones", () => renderTerms(view));
 route("/venta-local", () => renderPosAccess(view));
 
 initRouter();
+
+if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

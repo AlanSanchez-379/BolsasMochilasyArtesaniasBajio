@@ -121,14 +121,21 @@ def get_shipment_rates(order_id):
     cotizaciones reales de Skydropx para que el admin elija cuál comprar."""
     order = Order.query.get_or_404(order_id)
     data = request.get_json() or {}
+    dims = {}
     for field in ("weight_kg", "length_cm", "width_cm", "height_cm"):
-        if not data.get(field):
-            return jsonify({"message": f"Falta {field}."}), 400
+        raw = data.get(field)
+        try:
+            val = float(raw)
+        except (TypeError, ValueError):
+            return jsonify({"message": f"Valor inválido para {field}."}), 400
+        if val <= 0:
+            return jsonify({"message": f"{field} debe ser mayor a 0."}), 400
+        dims[field] = val
 
-    order.package_weight_kg = data["weight_kg"]
-    order.package_length_cm = data["length_cm"]
-    order.package_width_cm = data["width_cm"]
-    order.package_height_cm = data["height_cm"]
+    order.package_weight_kg = dims["weight_kg"]
+    order.package_length_cm = dims["length_cm"]
+    order.package_width_cm = dims["width_cm"]
+    order.package_height_cm = dims["height_cm"]
     db.session.commit()
 
     destination = {

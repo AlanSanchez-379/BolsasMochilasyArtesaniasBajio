@@ -13,7 +13,7 @@ from app.utils.decorators import (
     POS_ACCESS_COOKIE_NAME,
     POS_ACCESS_MAX_AGE,
 )
-from app.utils.serializers import serialize_product, serialize_order
+from app.utils.serializers import serialize_products, serialize_order
 from app.utils.pos_sale import execute_pos_sale, PosSaleError
 from app.utils.stats import get_admin_stats_data
 
@@ -23,14 +23,12 @@ MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_SECONDS = 60
 
 # Contador de intentos fallidos en memoria del proceso, por IP: {ip: (fallos, hasta_cuando_bloqueado)}.
-# Suficiente para un solo terminal de tienda; se resetea si el proceso reinicia.
+# ProxyFix (x_for=1) garantiza que request.remote_addr use el IP del proxy de Render y no
+# un X-Forwarded-For inyectado por el atacante.
 _failed_attempts = {}
 
 
 def _client_ip():
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
     return request.remote_addr or "unknown"
 
 
@@ -69,7 +67,7 @@ def login():
     response = make_response(jsonify({"ok": True, "role": role, "token": token}))
     response.set_cookie(
         POS_ACCESS_COOKIE_NAME,
-        issue_pos_access_token(role),
+        token,
         httponly=True,
         samesite=current_app.config["COOKIE_SAMESITE"],
         secure=current_app.config["COOKIE_SECURE"],
@@ -101,7 +99,7 @@ def list_products():
     # El costo/margen es dato interno -- solo el PIN de administrador lo ve.
     is_admin = getattr(g, "pos_role", None) == "admin"
     products = Product.query.order_by(Product.name).all()
-    return jsonify({"products": [serialize_product(p, include_cost_price=is_admin) for p in products]})
+    return jsonify({"products": serialize_products(products, include_cost_price=is_admin)})
 
 
 @pos_access_bp.get("/stats")

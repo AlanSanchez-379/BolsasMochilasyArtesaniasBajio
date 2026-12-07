@@ -11,6 +11,7 @@ import {
 import { bindNavLinks } from "../dom.js";
 import { navigate } from "../router.js";
 import { NO_IMAGE_PLACEHOLDER } from "../imageFallback.js";
+import { escapeHtml } from "../html.js";
 
 const currencyFormatter = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 function money(n) {
@@ -37,12 +38,12 @@ function lineHtml(item) {
   const isCustomBundle = item.variant.isCustom;
 
   return `
-    <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center border-b border-gray-100 py-6 last:border-0" data-line="${item.variant.id}">
-      <img alt="Producto en el carrito" src="${item.variant.image_url || NO_IMAGE_PLACEHOLDER}" class="w-24 h-24 border border-gray-200 rounded object-cover flex-shrink-0" />
+    <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center border-b border-gray-100 py-6 last:border-0" data-line="${escapeHtml(item.variant.id)}">
+      <img alt="Producto en el carrito" src="${escapeHtml(item.variant.image_url || NO_IMAGE_PLACEHOLDER)}" class="w-24 h-24 border border-gray-200 rounded object-cover flex-shrink-0" />
       <div class="flex-grow">
-        <p class="text-xs text-gray-400 uppercase tracking-wide">${item.product.category}</p>
-        <p data-nav="/producto/${item.product.slug}" class="font-semibold text-gray-900 cursor-pointer hover:text-brand-mexican">${item.product.name}</p>
-        <p class="text-gray-500 text-sm ${isCustomBundle ? "max-w-md" : ""}">${item.variant.color}</p>
+        <p class="text-xs text-gray-400 uppercase tracking-wide">${escapeHtml(item.product.category)}</p>
+        <p data-nav="/producto/${encodeURIComponent(item.product.slug)}" class="font-semibold text-gray-900 cursor-pointer hover:text-brand-mexican">${escapeHtml(item.product.name)}</p>
+        <p class="text-gray-500 text-sm ${isCustomBundle ? "max-w-md" : ""}">${escapeHtml(item.variant.color)}</p>
         <p class="text-gray-900 font-bold mt-1">${money(price)} c/u</p>
       </div>
       <div class="flex items-center gap-4">
@@ -96,7 +97,7 @@ export function renderCart(container) {
                 El precio de mayoreo se aplica combinando piezas de la <strong>misma línea</strong>
                 (no se puede combinar animado con yute, por ejemplo):
                 ${Object.entries(totals)
-                  .map(([line, qty]) => `<strong>${qty}</strong> ${line}`)
+                  .map(([line, qty]) => `<strong>${qty}</strong> ${escapeHtml(line)}`)
                   .join(" · ")}
               </div>`
             : ""

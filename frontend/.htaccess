@@ -11,7 +11,7 @@
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   Header always set Content-Security-Policy "upgrade-insecure-requests"
 
-  <FilesMatch "\.(js|css)$">
+  <FilesMatch "\.(js|css|webmanifest)$">
     # Mantenemos must-revalidate dado que no usamos bundler, pero Apache usará ETags
     # automáticamente para devolver 304 Not Modified cuando el archivo no cambie.
     Header set Cache-Control "no-cache, must-revalidate"
@@ -29,6 +29,6 @@
 
   # Enrutamiento de la SPA: SOLO enviar a index.html las rutas públicas conocidas.
   # Cualquier otra URL devolverá el Error 404 nativo de Apache hacia los buscadores.
-  RewriteCond %{REQUEST_URI} ^/(categoria/|producto/|carrito|checkout|login|registro|mis-pedidos|politica-envios|politica-privacidad|terminos-y-condiciones|venta-local|auth/callback)? [NC]
+  RewriteCond %{REQUEST_URI} ^/(categoria/|producto/|carrito|checkout|login|registro|mis-pedidos|politica-envios|politica-privacidad|terminos-y-condiciones|venta-local|auth/callback|auth/update-password)? [NC]
   RewriteRule ^ index.html [L]
 </IfModule>

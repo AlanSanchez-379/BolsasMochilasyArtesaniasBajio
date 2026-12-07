@@ -48,6 +48,9 @@ class Config:
     COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
     COOKIE_SAMESITE = os.environ.get("COOKIE_SAMESITE", "Lax")
 
+    # Límite máximo de subida (5 MB) para evitar saturación de memoria (OOM) en Render.
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+
     # Business rules (Documento de Requerimientos secc. 2 y 5)
     DEFAULT_MIN_STOCK_WARNING = 5
     # Ventana para pagos manuales fuera de la app (SPEI, PayPal) antes de liberar inventario.

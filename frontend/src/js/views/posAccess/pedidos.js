@@ -1,6 +1,11 @@
 import { posAccessApi } from "../../api.js";
 import { money } from "./shared.js";
 import { printSaleTicket } from "../../components/saleTicket.js";
+import { escapeHtml } from "../../html.js";
+
+function safeHttpUrl(url) {
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+}
 
 const STATUSES = [
   "Pendiente de pago",
@@ -43,13 +48,14 @@ function internationalShippingHtml(o) {
 }
 
 function paymentReviewHtml(order) {
-  if (order.payment_method !== "spei" || !order.payment_voucher_url) return "";
+  const voucherUrl = safeHttpUrl(order.payment_voucher_url);
+  if (order.payment_method !== "spei" || !voucherUrl) return "";
   return `
     <div class="mt-5 pt-4 border-t border-amber-200 bg-amber-50 rounded p-4">
       <p class="text-sm font-bold text-amber-900 mb-1"><i class="fa-solid fa-file-invoice mr-1"></i>Comprobante SPEI</p>
       <p class="text-xs text-amber-800 mb-3">Revisa el archivo antes de confirmar que el pago fue recibido.</p>
       <div class="flex flex-wrap gap-2">
-        <a href="${order.payment_voucher_url}" target="_blank" rel="noopener" class="border border-amber-700 text-amber-900 px-3 py-2 rounded text-sm font-semibold hover:bg-amber-100">
+        <a href="${escapeHtml(voucherUrl)}" target="_blank" rel="noopener" class="border border-amber-700 text-amber-900 px-3 py-2 rounded text-sm font-semibold hover:bg-amber-100">
           <i class="fa-solid fa-eye mr-1"></i>Ver comprobante
         </a>
         <button data-voucher-status="${order.id}" data-status-value="Pago confirmado" class="bg-emerald-700 text-white px-3 py-2 rounded text-sm font-semibold hover:bg-emerald-800">
@@ -103,8 +109,8 @@ function orderDetailHtml(o) {
               return `
               <li>
                 <p class="text-sm text-gray-800">
-                  <span class="font-bold">${item.quantity}x</span> ${item.product_name || "Producto eliminado"}
-                  ${item.variant_color ? `<span class="text-gray-500">(${item.variant_color})</span>` : ""}
+                  <span class="font-bold">${item.quantity}x</span> ${escapeHtml(item.product_name || "Producto eliminado")}
+                  ${item.variant_color ? `<span class="text-gray-500">(${escapeHtml(item.variant_color)})</span>` : ""}
                   <span class="text-gray-500">— ${money(item.unit_price)} c/u</span>
                 </p>
                 ${
@@ -114,8 +120,8 @@ function orderDetailHtml(o) {
                           .map(
                             (c) => `
                           <li class="text-xs text-gray-600">
-                            ${c.quantity}x ${c.product_name || "Producto eliminado"}
-                            <span class="text-gray-400">(${c.variant_color})</span>
+                            ${c.quantity}x ${escapeHtml(c.product_name || "Producto eliminado")}
+                            <span class="text-gray-400">(${escapeHtml(c.variant_color)})</span>
                           </li>`
                           )
                           .join("")}
@@ -133,16 +139,16 @@ function orderDetailHtml(o) {
         </h4>
         ${
           o.channel === "in_store"
-            ? `<p class="text-sm text-gray-800 font-semibold">${o.shipping.full_name || "Cliente de mostrador"}</p>
+            ? `<p class="text-sm text-gray-800 font-semibold">${escapeHtml(o.shipping.full_name || "Cliente de mostrador")}</p>
                <p class="text-sm text-gray-600 mt-1"><i class="fa-solid fa-store mr-1"></i>Comprado y entregado en tienda física, sin envío.</p>`
-            : `<p class="text-sm text-gray-800 font-semibold">${o.shipping.full_name}</p>
-               <p class="text-sm text-gray-600">${o.shipping.phone}</p>
-               <p class="text-sm text-gray-600">${o.shipping.street}, ${o.shipping.colonia || "-"}, ${o.shipping.city}, ${o.shipping.state}</p>
-               <p class="text-sm text-gray-600">CP ${o.shipping.postal_code || "-"}${o.shipping.country && o.shipping.country !== "México" ? ` · ${o.shipping.country}` : ""}</p>
+            : `<p class="text-sm text-gray-800 font-semibold">${escapeHtml(o.shipping.full_name)}</p>
+               <p class="text-sm text-gray-600">${escapeHtml(o.shipping.phone)}</p>
+               <p class="text-sm text-gray-600">${escapeHtml(o.shipping.street)}, ${escapeHtml(o.shipping.colonia || "-")}, ${escapeHtml(o.shipping.city)}, ${escapeHtml(o.shipping.state)}</p>
+               <p class="text-sm text-gray-600">CP ${escapeHtml(o.shipping.postal_code || "-")}${o.shipping.country && o.shipping.country !== "México" ? ` · ${escapeHtml(o.shipping.country)}` : ""}</p>
                ${
                  o.shipping.carrier === "international_pending" || o.shipping.carrier === "international_quoted"
                    ? internationalShippingHtml(o)
-                   : `<p class="text-sm text-gray-500 uppercase mt-2">${carrierLabel(o.shipping.carrier)} · ${money(o.shipping.cost)}</p>
+                   : `<p class="text-sm text-gray-500 uppercase mt-2">${escapeHtml(carrierLabel(o.shipping.carrier))} · ${money(o.shipping.cost)}</p>
                       ${o.shipping.real_cost != null ? shipmentReconciliationHtml(o.shipping) : ""}`
                }`
         }
@@ -169,15 +175,16 @@ function orderDetailHtml(o) {
 
 function shipmentReconciliationHtml(shipping) {
   const diff = shipping.real_cost - shipping.cost;
+  const labelUrl = safeHttpUrl(shipping.label_url);
   return `
     <div class="mt-3 pt-3 border-t border-gray-200 text-xs space-y-1">
-      <p class="text-gray-500">Estimado cobrado al cliente: <strong>${money(shipping.cost)}</strong> (${carrierLabel(shipping.carrier)})</p>
-      <p class="text-gray-500">Costo real Skydropx: <strong>${money(shipping.real_cost)}</strong> (${shipping.real_carrier_name || "-"} · ${shipping.real_service_level || "-"})</p>
+      <p class="text-gray-500">Estimado cobrado al cliente: <strong>${money(shipping.cost)}</strong> (${escapeHtml(carrierLabel(shipping.carrier))})</p>
+      <p class="text-gray-500">Costo real Skydropx: <strong>${money(shipping.real_cost)}</strong> (${escapeHtml(shipping.real_carrier_name || "-")} · ${escapeHtml(shipping.real_service_level || "-")})</p>
       <p class="${diff > 0 ? "text-red-600" : "text-green-600"} font-semibold">Diferencia: ${money(diff)}</p>
       ${
         shipping.tracking_number
-          ? `<p class="text-gray-500">Guía: <strong>${shipping.tracking_number}</strong>${
-              shipping.label_url ? ` — <a href="${shipping.label_url}" target="_blank" class="text-brand-mexican underline">Ver PDF</a>` : ""
+          ? `<p class="text-gray-500">Guía: <strong>${escapeHtml(shipping.tracking_number)}</strong>${
+              labelUrl ? ` — <a href="${escapeHtml(labelUrl)}" target="_blank" rel="noopener" class="text-brand-mexican underline">Ver PDF</a>` : ""
             }</p>`
           : ""
       }

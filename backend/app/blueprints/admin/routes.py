@@ -19,7 +19,7 @@ from app.models import (
     MAX_VARIANT_IMAGES,
 )
 from app.utils.decorators import role_required, pos_admin_required, pos_access_required
-from app.utils.serializers import serialize_product
+from app.utils.serializers import serialize_product, serialize_products
 from app.utils.slugify import unique_slug
 from app.utils.supabase_client import get_supabase_admin
 from app.utils.shipping_estimate import SHIPPING_SETTING_KEYS
@@ -476,11 +476,35 @@ def _validate_print_type(data):
     return None
 
 
+def _validate_numeric_product_fields(data):
+    for field in ("price_normal", "price_medio", "price_wholesale", "price_super_wholesale"):
+        if field in data and data[field] is not None:
+            try:
+                if float(data[field]) <= 0:
+                    return f"{field} debe ser mayor a 0."
+            except (TypeError, ValueError):
+                return f"{field} debe ser un número válido."
+    if "cost_price" in data and data["cost_price"] is not None:
+        try:
+            if float(data["cost_price"]) < 0:
+                return "cost_price no puede ser negativo."
+        except (TypeError, ValueError):
+            return "cost_price debe ser un número válido."
+    for field in ("medio_min_qty", "wholesale_min_qty", "super_wholesale_min_qty"):
+        if field in data and data[field] is not None:
+            try:
+                if int(data[field]) < 1:
+                    return f"{field} debe ser al menos 1."
+            except (TypeError, ValueError):
+                return f"{field} debe ser un entero válido."
+    return None
+
+
 @admin_bp.get("/products")
 @pos_admin_required
 def list_products():
     products = Product.query.order_by(Product.name).all()
-    return jsonify({"products": [serialize_product(p, include_cost_price=True) for p in products]})
+    return jsonify({"products": serialize_products(products, include_cost_price=True)})
 
 
 @admin_bp.post("/products")
@@ -494,6 +518,10 @@ def create_product():
 
     if not Category.query.get(data["category_id"]):
         return jsonify({"message": "Categoría inválida."}), 400
+
+    numeric_error = _validate_numeric_product_fields(data)
+    if numeric_error:
+        return jsonify({"message": numeric_error}), 400
 
     subcategory_error = _validate_subcategory(data)
     if subcategory_error:
@@ -519,11 +547,17 @@ def create_product():
     _apply_product_fields(product, data)
 
     for variant_data in data.get("variants", []):
+        try:
+            stock = int(variant_data.get("stock", 0))
+        except (TypeError, ValueError):
+            return jsonify({"message": "Stock de variante inválido."}), 400
+        if stock < 0:
+            return jsonify({"message": "El stock no puede ser negativo."}), 400
         product.variants.append(
             ProductVariant(
                 color=variant_data["color"],
                 sku=variant_data["sku"],
-                stock=variant_data.get("stock", 0),
+                stock=stock,
                 image_paths=_clean_image_urls(variant_data.get("image_urls")),
             )
         )
@@ -533,7 +567,7 @@ def create_product():
         db.session.commit()
     except IntegrityError as e:
         db.session.rollback()
-        return jsonify({"message": f"Error al crear el producto: {e.orig}"}), 400
+        return jsonify({"message": _friendly_variant_integrity_error(e)}), 400
 
     return jsonify({"product": serialize_product(product, include_cost_price=True)}), 201
 
@@ -543,6 +577,13 @@ def create_product():
 def update_product(product_id):
     product = Product.query.get_or_404(product_id)
     data = request.get_json() or {}
+
+    if "category_id" in data and not Category.query.get(data["category_id"]):
+        return jsonify({"message": "Categoría inválida."}), 400
+
+    numeric_error = _validate_numeric_product_fields(data)
+    if numeric_error:
+        return jsonify({"message": numeric_error}), 400
 
     if "name" in data and data["name"] != product.name:
         product.slug = unique_slug(Product, data["name"], exclude_id=product.id)
@@ -571,9 +612,9 @@ def update_product(product_id):
 
     try:
         db.session.commit()
-    except IntegrityError as e:
+    except IntegrityError:
         db.session.rollback()
-        return jsonify({"message": f"Error al actualizar: {e.orig}"}), 400
+        return jsonify({"message": "No se pudo actualizar el producto. Revisa los datos e intenta de nuevo."}), 400
 
     return jsonify({"product": serialize_product(product, include_cost_price=True)})
 
@@ -622,6 +663,15 @@ def create_variant(product_id):
 def update_variant(variant_id):
     variant = ProductVariant.query.get_or_404(variant_id)
     data = request.get_json() or {}
+    for int_field in ("stock", "low_stock_threshold"):
+        if int_field in data:
+            try:
+                val = int(data[int_field])
+            except (TypeError, ValueError):
+                return jsonify({"message": f"Valor inválido para {int_field}."}), 400
+            if val < 0:
+                return jsonify({"message": f"{int_field} no puede ser negativo."}), 400
+            data[int_field] = val
     for field in ["color", "sku", "stock", "low_stock_threshold"]:
         if field in data:
             setattr(variant, field, data[field])

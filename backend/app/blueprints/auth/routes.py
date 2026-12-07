@@ -82,10 +82,10 @@ def reset_password():
     try:
         get_supabase().auth.reset_password_email(
             email,
-            options={"redirect_to": f"{_frontend_origin()}/#/auth/update-password"}
+            options={"redirect_to": f"{_frontend_origin()}/auth/update-password"}
         )
-    except Exception as e:
-        return jsonify({"message": str(e)}), 400
+    except Exception:
+        return jsonify({"message": "No se pudo enviar el correo de recuperación. Intenta de nuevo en unos minutos."}), 400
 
     return jsonify({"message": "Se ha enviado un enlace de recuperación a tu correo."})
 

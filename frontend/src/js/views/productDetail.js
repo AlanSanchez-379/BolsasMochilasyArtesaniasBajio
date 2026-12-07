@@ -5,6 +5,7 @@ import { productCardHtml } from "../components/productCard.js";
 import { bindNavLinks } from "../dom.js";
 import { navigate, currentRenderToken } from "../router.js";
 import { NO_IMAGE_PLACEHOLDER } from "../imageFallback.js";
+import { escapeHtml } from "../html.js";
 
 const currencyFormatter = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 function money(n) {
@@ -67,8 +68,11 @@ export async function renderProductDetail(container, slug) {
     return;
   }
 
-  const { products: categoryProducts } = await api.getProducts({ category: product.category }).catch(() => ({ products: [] }));
-  const relatedProducts = categoryProducts.filter((p) => p.id !== product.id).slice(0, 4);
+  let relatedProducts = [];
+  const relatedPromise = api
+    .getProducts({ category: product.category })
+    .then(({ products: categoryProducts }) => categoryProducts.filter((p) => p.id !== product.id).slice(0, 4))
+    .catch(() => []);
 
   let eligibleBundleProducts = [];
   if (product.is_bundle) {
@@ -132,7 +136,7 @@ export async function renderProductDetail(container, slug) {
         <div class="flex flex-col lg:flex-row gap-12 lg:gap-16">
           <div class="w-full lg:w-1/2">
             <div class="border border-gray-100 rounded-2xl overflow-hidden bg-gray-50 aspect-square relative mb-4 shadow-sm">
-              <img src="${view.selectedVariant.image_urls?.[view.selectedImageIndex] || view.selectedVariant.image_url || NO_IMAGE_PLACEHOLDER}" alt="${product.name}" class="w-full h-full object-cover" />
+              <img src="${escapeHtml(view.selectedVariant.image_urls?.[view.selectedImageIndex] || view.selectedVariant.image_url || NO_IMAGE_PLACEHOLDER)}" alt="${escapeHtml(product.name)}" class="w-full h-full object-cover" />
               ${
                 view.selectedVariant.stock === 0
                   ? `<div class="absolute inset-0 bg-white/70 backdrop-blur-sm flex items-center justify-center z-10">
@@ -147,7 +151,7 @@ export async function renderProductDetail(container, slug) {
                 ? `<div class="flex gap-3 mb-6 overflow-x-auto pb-2">
                     ${view.selectedVariant.image_urls.map((url, idx) => `
                       <button aria-label="Ver foto ${idx + 1}" data-img-index="${idx}" class="carousel-thumb relative rounded-lg overflow-hidden border-2 aspect-square w-20 flex-shrink-0 transition-all ${idx === view.selectedImageIndex ? "border-brand-mexican shadow-md" : "border-transparent opacity-60 hover:opacity-100"}">
-                        <img src="${url}" class="w-full h-full object-cover" />
+                        <img src="${escapeHtml(url)}" class="w-full h-full object-cover" />
                       </button>
                     `).join("")}
                    </div>`
@@ -159,10 +163,10 @@ export async function renderProductDetail(container, slug) {
                     ${product.variants
                       .map(
                         (v) => `
-                      <button data-variant="${v.id}" class="variant-swatch relative rounded-xl overflow-hidden border-2 aspect-square transition-all duration-200 ${
+                      <button data-variant="${escapeHtml(v.id)}" class="variant-swatch relative rounded-xl overflow-hidden border-2 aspect-square transition-all duration-200 ${
                           v.id === view.selectedVariant.id ? "border-brand-mexican shadow-md scale-105" : "border-transparent opacity-70 hover:opacity-100 hover:scale-105"
-                        }" title="${v.color} (${v.stock} disp.)">
-                        <img src="${v.image_url || NO_IMAGE_PLACEHOLDER}" class="w-full h-full object-cover" />
+                        }" title="${escapeHtml(v.color)} (${v.stock} disp.)">
+                        <img src="${escapeHtml(v.image_url || NO_IMAGE_PLACEHOLDER)}" class="w-full h-full object-cover" />
                         ${v.stock === 0 ? `<div class="absolute inset-0 bg-white/60 flex items-center justify-center"><i class="fa-solid fa-ban text-red-500"></i></div>` : ""}
                       </button>`
                       )
@@ -174,22 +178,22 @@ export async function renderProductDetail(container, slug) {
 
           <div class="w-full lg:w-1/2 flex flex-col">
             <nav class="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3 font-sans">
-              ${product.category || ""}${product.subcategory ? ` <span class="mx-2 text-gray-300">/</span> ${product.subcategory}` : ""}
+              ${escapeHtml(product.category || "")}${product.subcategory ? ` <span class="mx-2 text-gray-300">/</span> ${escapeHtml(product.subcategory)}` : ""}
             </nav>
             <h1 class="text-3xl md:text-5xl font-display font-bold text-gray-900 mb-6 tracking-tight leading-tight">
-              ${product.name}
+              ${escapeHtml(product.name)}
               ${product.is_on_sale ? '<span class="ml-3 align-middle bg-red-500 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-sm tracking-widest uppercase">Oferta</span>' : ""}
             </h1>
             <p class="text-gray-600 mb-6 leading-relaxed font-sans text-lg">
-              ${(product.description || "").replace(/\n/g, '<br>')}
+              ${escapeHtml(product.description || "").replace(/\n/g, '<br>')}
             </p>
             ${product.material || product.medidas || product.caracteristicas ? `
             <div class="bg-gray-50 rounded-xl p-5 mb-10 border border-gray-100">
               <h3 class="font-bold text-gray-900 mb-3 uppercase tracking-widest text-sm">Detalles del producto</h3>
               <ul class="space-y-2 text-gray-600 text-sm">
-                ${product.material ? `<li><strong class="text-gray-900">Material:</strong> ${product.material}</li>` : ''}
-                ${product.medidas ? `<li><strong class="text-gray-900">Medidas:</strong> ${product.medidas}</li>` : ''}
-                ${product.caracteristicas ? `<li><strong class="text-gray-900">Características:</strong> ${(product.caracteristicas).replace(/\n/g, '<br>')}</li>` : ''}
+                ${product.material ? `<li><strong class="text-gray-900">Material:</strong> ${escapeHtml(product.material)}</li>` : ''}
+                ${product.medidas ? `<li><strong class="text-gray-900">Medidas:</strong> ${escapeHtml(product.medidas)}</li>` : ''}
+                ${product.caracteristicas ? `<li><strong class="text-gray-900">Características:</strong> ${escapeHtml(product.caracteristicas).replace(/\n/g, '<br>')}</li>` : ''}
               </ul>
             </div>
             ` : '<div class="mb-10"></div>'}
@@ -217,6 +221,7 @@ export async function renderProductDetail(container, slug) {
           </div>
         </div>
 
+        <div id="related-products-slot">
         ${
     relatedProducts.length
       ? `
@@ -228,6 +233,7 @@ export async function renderProductDetail(container, slug) {
           </div>`
       : ""
   }
+        </div>
       </div >
     `;
 
@@ -577,5 +583,20 @@ if (addBundleBtn) {
 }
   }
 
-render();
+  render();
+
+  relatedPromise.then((items) => {
+    relatedProducts = items;
+    if (token !== currentRenderToken()) return;
+    const slot = container.querySelector("#related-products-slot");
+    if (!slot || !relatedProducts.length) return;
+    slot.innerHTML = `
+      <div class="mt-24 border-t border-gray-100 pt-12">
+        <h2 class="text-2xl font-bold mb-8 text-center text-gray-900">También te podría interesar</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-6">
+          ${relatedProducts.map((p) => productCardHtml(p)).join("")}
+        </div>
+      </div>`;
+    bindNavLinks(slot);
+  });
 }

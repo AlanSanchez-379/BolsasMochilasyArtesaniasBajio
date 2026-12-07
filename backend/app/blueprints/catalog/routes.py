@@ -121,20 +121,11 @@ def list_categories():
 @catalog_bp.get("/home")
 def get_home():
     """Devuelve en una sola llamada todo lo necesario para pintar la portada,
-    evitando 12 peticiones simultáneas contra Render y Supabase."""
+    evitando múltiples peticiones simultáneas contra Render y Supabase."""
     categories_data = _categories_payload()
     settings_data = _public_settings_dict()
     bundles = Product.query.filter_by(is_bundle=True, is_bundle_exclusive=False).all()
     bestsellers_list = _query_bestsellers(limit=4)
-    halloween_products = (
-        _filter_search_terms(
-            Product.query.filter(Product.is_bundle_exclusive.is_(False)),
-            HALLOWEEN_KEYWORDS,
-        )
-        .distinct()
-        .limit(8)
-        .all()
-    )
 
     return _with_public_cache(
         {
@@ -142,7 +133,7 @@ def get_home():
             "settings": settings_data,
             "bundles": serialize_products(bundles),
             "bestsellers": serialize_products(bestsellers_list),
-            "halloween_products": serialize_products(halloween_products),
+            "halloween_products": [],
         },
         max_age=30,
         swr=120,

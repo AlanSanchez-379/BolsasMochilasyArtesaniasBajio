@@ -252,6 +252,13 @@ def quote():
     )
 
 
+def _parse_int(value, default=0):
+    try:
+        return int(value if value is not None else default)
+    except (TypeError, ValueError):
+        raise CheckoutError("Cantidad inválida en el carrito.")
+
+
 def _build_order(items_payload, shipping, payment_method):
     variant_ids = set()
     product_ids = set()
@@ -295,8 +302,11 @@ def _build_order(items_payload, shipping, payment_method):
         p = products.get(item.get("product_id"))
         if p is None:
             continue
+        qty = _parse_int(item.get("quantity"), 0)
+        if qty < 1:
+            raise CheckoutError(f"Cantidad inválida para {p.name}.")
         key = (p.category_id, p.print_type)
-        combined_qty_by_line[key] = combined_qty_by_line.get(key, 0) + int(item.get("quantity") or 0)
+        combined_qty_by_line[key] = combined_qty_by_line.get(key, 0) + qty
 
     order_items = []
     subtotal = 0.0
@@ -308,8 +318,12 @@ def _build_order(items_payload, shipping, payment_method):
             raise CheckoutError("Producto no encontrado.")
 
         if item_type == "simple":
+            if product.is_bundle:
+                raise CheckoutError(f"{product.name} debe comprarse como paquete.")
+            if product.is_bundle_exclusive:
+                raise CheckoutError(f"{product.name} solo está disponible dentro de un paquete.")
             variant = variants.get(item.get("variant_id"))
-            quantity = int(item.get("quantity") or 0)
+            quantity = _parse_int(item.get("quantity"), 0)
             if variant is None or str(variant.product_id) != str(product.id):
                 raise CheckoutError(f"Variante inválida para {product.name}.")
             if quantity < 1:
@@ -335,7 +349,9 @@ def _build_order(items_payload, shipping, payment_method):
         elif item_type == "bundle_random":
             if not product.is_bundle:
                 raise CheckoutError(f"{product.name} no es un paquete.")
-            quantity = int(item.get("quantity") or 1)
+            quantity = _parse_int(item.get("quantity"), 1)
+            if quantity < 1:
+                raise CheckoutError(f"Cantidad inválida para {product.name}.")
             bundle_variant = lock_variant(product.variants[0].id) if product.variants else None
             if bundle_variant is None:
                 raise CheckoutError(f"Paquete sin variante configurada: {product.name}.")

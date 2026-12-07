@@ -2,6 +2,7 @@ import { api } from "../api.js";
 import { setCurrentUser } from "../state.js";
 import { navigate, currentRenderToken } from "../router.js";
 import { supabase } from "../supabaseClient.js";
+import { escapeHtml } from "../html.js";
 
 // La confirmación de correo (registro) manda el access_token directo en el hash,
 // pegado después de nuestro propio hash-route: "/#/auth/callback#access_token=...&...".
@@ -31,7 +32,7 @@ export async function renderAuthCallback(container) {
       await finishLogin(implicitAccessToken);
     } catch (err) {
       if (token !== currentRenderToken()) return;
-      container.innerHTML = `<p class="max-w-7xl mx-auto px-4 py-24 text-center text-xl text-red-500">No se pudo iniciar sesión: ${err.message}</p>`;
+      container.innerHTML = `<p class="max-w-7xl mx-auto px-4 py-24 text-center text-xl text-red-500">No se pudo iniciar sesión: ${escapeHtml(err.message)}</p>`;
     }
     return;
   }

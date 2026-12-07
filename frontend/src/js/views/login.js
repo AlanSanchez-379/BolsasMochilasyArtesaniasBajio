@@ -71,6 +71,8 @@ export function renderLogin(container) {
       navigate("/");
     } catch (err) {
       errorEl.textContent = err.message;
+      errorEl.classList.remove("text-emerald-600");
+      errorEl.classList.add("text-red-500");
       errorEl.classList.remove("hidden");
     }
   });

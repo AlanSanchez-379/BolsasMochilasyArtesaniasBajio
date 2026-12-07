@@ -1,5 +1,6 @@
 import { posAccessApi } from "../../api.js";
 import { money, timeAgo } from "./shared.js";
+import { escapeHtml } from "../../html.js";
 
 // --- Sección "Dashboard": lo relevante para operar el negocio desde la caja. ---
 export function createDashboardSection(onUnauthorized) {
@@ -29,8 +30,8 @@ export function createDashboardSection(onUnauthorized) {
         <div class="flex justify-between items-start mb-2">
           <div>
             <p class="font-semibold text-sm">
-              ${o.order_number}
-              <span class="text-gray-400 font-normal">· ${o.customer_name || "Cliente"}</span>
+              ${escapeHtml(o.order_number)}
+              <span class="text-gray-400 font-normal">· ${escapeHtml(o.customer_name || "Cliente")}</span>
               ${o.channel === "online" ? `<span class="ml-1 text-[10px] bg-brand-blue bg-opacity-30 text-brand-blue-dark px-2 py-0.5 rounded-full">ONLINE</span>` : ""}
             </p>
             <p class="text-xs text-gray-500 uppercase">${
@@ -57,7 +58,7 @@ export function createDashboardSection(onUnauthorized) {
   }
 
   function html() {
-    if (error) return `<p class="text-red-500 text-center py-12">${error}</p>`;
+    if (error) return `<p class="text-red-500 text-center py-12">${escapeHtml(error)}</p>`;
     if (isLoading && !stats) return `<div class="text-center py-12 text-gray-400">Cargando dashboard...</div>`;
 
     const pending = stats.pending_validation_orders;
@@ -112,8 +113,8 @@ export function createDashboardSection(onUnauthorized) {
                         (v) => `
                       <div class="flex items-center justify-between border-b border-gray-50 pb-2">
                         <div>
-                          <p class="text-sm font-semibold">${v.product_name}</p>
-                          <p class="text-xs text-gray-500">${v.color} · SKU ${v.sku}</p>
+                          <p class="text-sm font-semibold">${escapeHtml(v.product_name)}</p>
+                          <p class="text-xs text-gray-500">${escapeHtml(v.color)} · SKU ${escapeHtml(v.sku)}</p>
                         </div>
                         <span class="text-sm font-bold ${v.stock === 0 ? "text-red-500" : "text-orange-500"}">
                           ${v.stock === 0 ? "AGOTADO" : `${v.stock} pzs`}
@@ -150,7 +151,7 @@ export function createDashboardSection(onUnauthorized) {
                       .map(
                         (o) => `
                 <tr class="border-t border-gray-100">
-                  <td class="px-4 py-3 font-semibold">${o.order_number}</td>
+                  <td class="px-4 py-3 font-semibold">${escapeHtml(o.order_number)}</td>
                   <td class="px-4 py-3 text-sm">
                     ${
                       o.channel === "online"
@@ -158,9 +159,9 @@ export function createDashboardSection(onUnauthorized) {
                         : `<span class="text-orange-700"><i class="fa-solid fa-store mr-1"></i>Tienda Física</span>`
                     }
                   </td>
-                  <td class="px-4 py-3 text-sm">${o.customer_name}</td>
+                  <td class="px-4 py-3 text-sm">${escapeHtml(o.customer_name)}</td>
                   <td class="px-4 py-3 font-bold">${money(o.total)}</td>
-                  <td class="px-4 py-3 text-sm">${o.status}</td>
+                  <td class="px-4 py-3 text-sm">${escapeHtml(o.status)}</td>
                   <td class="px-4 py-3 text-sm text-gray-500">${timeAgo(o.created_at)}</td>
                 </tr>`
                       )

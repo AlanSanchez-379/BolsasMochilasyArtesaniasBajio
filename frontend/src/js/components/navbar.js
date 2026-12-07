@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { state, cartItemsCount, setCurrentUser } from "../state.js";
 import { navigate } from "../router.js";
 import { getSettings } from "../settingsCache.js";
-import { optimizeSupabaseImageUrl } from "../html.js";
+import { escapeHtml, optimizeSupabaseImageUrl } from "../html.js";
 
 const NAV_LINKS = [
   { label: "Inicio", href: "/" },
@@ -23,7 +23,7 @@ function userMenuHtml() {
   return `
     <div class="px-4 py-3 border-b border-gray-100 mb-1">
       <p class="text-xs text-gray-400">Sesión actual</p>
-      <p class="text-sm font-bold text-gray-900 truncate">${state.currentUser.full_name || state.currentUser.email}</p>
+      <p class="text-sm font-bold text-gray-900 truncate">${escapeHtml(state.currentUser.full_name || state.currentUser.email)}</p>
     </div>
     <button data-nav="/mis-pedidos" class="block w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 hover:text-brand-mexican">Mis Pedidos</button>
     <div class="border-t border-gray-100 mt-1"></div>
@@ -61,10 +61,9 @@ export async function renderNavbar(container) {
 
   container.innerHTML = `
     <nav class="bg-brand-pink sticky top-0 z-50 shadow-md">
-      <div class="bg-gradient-to-r from-purple-600 via-orange-500 to-purple-600 text-center py-2 shadow-sm relative overflow-hidden">
-        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:10px_10px]"></div>
-        <p class="text-xs sm:text-sm md:text-base font-black uppercase tracking-[0.15em] text-white relative z-10 drop-shadow-md">
-          🎃 ¡Llegó el terror! Descubre nuestros mejores estilos para este Halloween 👻
+      <div class="bg-gray-900 text-center py-2 shadow-sm relative overflow-hidden">
+        <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.12em] text-white relative z-10">
+          Envíos a todo México · Precios de fábrica y descuentos por volumen
         </p>
       </div>
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

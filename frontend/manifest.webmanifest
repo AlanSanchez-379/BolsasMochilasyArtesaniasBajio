@@ -1,0 +1,38 @@
+{
+  "name": "Bolsas, Mochilas Y Artesanías del Bajío",
+  "short_name": "BM&A Bajío",
+  "description": "Tienda de bolsas, mochilas, carteras y artesanías con precios de fábrica y mayoreo en León, Guanajuato.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f9fafb",
+  "theme_color": "#FE81D4",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ver Catálogo",
+      "short_name": "Catálogo",
+      "url": "/categoria/Todos"
+    },
+    {
+      "name": "Mi Carrito",
+      "short_name": "Carrito",
+      "url": "/carrito"
+    }
+  ]
+}
