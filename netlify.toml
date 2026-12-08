@@ -1,0 +1,118 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "frontend"
+  # Evita gastar despliegues en Netlify cuando solo cambia el backend (Render)
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- frontend/ netlify.toml"
+
+# Cabeceras de seguridad equivalentes a frontend/.htaccess
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Content-Security-Policy = "upgrade-insecure-requests"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Sin bundler: revalidar JS, CSS, Service Workers y Manifests con ETag/304
+[[headers]]
+  for = "/src/*"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/dist/*"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/venta-local/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/venta-local/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache, must-revalidate"
+
+# Enrutamiento SPA (solo rutas públicas conocidas; los archivos reales siempre se sirven primero)
+[[redirects]]
+  from = "/categoria/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/producto/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/carrito"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/checkout"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/login"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/registro"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/mis-pedidos"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/politica-envios"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/politica-privacidad"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/terminos-y-condiciones"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/auth/callback"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/auth/update-password"
+  to = "/index.html"
+  status = 200
+
+# /venta-local: si existe frontend/venta-local/index.html Netlify lo sirve directo; si no, cae al SPA
+[[redirects]]
+  from = "/venta-local"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/venta-local/*"
+  to = "/index.html"
+  status = 200
