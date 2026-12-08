@@ -21,3 +21,7 @@ Thumbs.db
 
 # Flask
 *.log
+
+# Netlify local link state
+.netlify/
+
