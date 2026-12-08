@@ -66,8 +66,8 @@ export function renderFooter(container) {
         </div>
       </div>
       <div class="max-w-7xl mx-auto border-t border-gray-800 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-gray-400 font-sans">
-        <p>&copy; 2026 Bolsas, Mochilas Y Artesanías del Bajío. Todos los derechos reservados.</p>
-        <p class="mt-2 md:mt-0">Diseñado para emprender.</p>
+        <p>&copy; ${Math.max(2027, new Date().getFullYear())} Bolsas, Mochilas Y Artesanías del Bajío. Todos los derechos reservados.</p>
+        <p class="mt-2 md:mt-0 text-amber-200/80">Edición Estreno 2027 · Diseñado para emprender.</p>
       </div>
     </footer>
   `;

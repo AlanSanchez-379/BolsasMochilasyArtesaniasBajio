@@ -42,7 +42,25 @@ def _public_asset_url_is_valid(url):
 @pos_admin_required
 def get_admin_settings():
     settings = {s.key: s.value for s in Setting.query.all()}
-    return jsonify({"logo_url": settings.get("logo_url"), "banner_url": settings.get("banner_url")})
+    return jsonify(
+        {
+            "logo_url": settings.get("logo_url"),
+            "banner_url": settings.get("banner_url"),
+            "theme_2027_enabled": settings.get("theme_2027_enabled", "true") != "false",
+        }
+    )
+
+
+@admin_bp.patch("/theme-settings")
+@pos_admin_required
+def update_theme_settings():
+    data = request.get_json() or {}
+    enabled = bool(data.get("theme_2027_enabled", True))
+    setting = Setting.query.get("theme_2027_enabled") or Setting(key="theme_2027_enabled")
+    setting.value = "true" if enabled else "false"
+    db.session.add(setting)
+    db.session.commit()
+    return jsonify({"theme_2027_enabled": enabled})
 
 
 @admin_bp.post("/settings/upload")

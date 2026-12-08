@@ -114,6 +114,37 @@ function shippingSettingsCardHtml(shippingSettings, categories) {
 }
 
 
+function theme2027CardHtml(enabled) {
+  return `
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-100 text-amber-800">2027</span>
+          <h3 class="text-xl font-bold">Diseño Estreno 2027</h3>
+        </div>
+        <p class="text-sm text-gray-500 mb-4">
+          Activa o desactiva en un clic el banner dorado de lanzamiento 2027, insignia de estreno en portada y acentos elegantes en la tienda pública.
+        </p>
+      </div>
+      <div>
+        <label class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-200 rounded-xl p-4 cursor-pointer">
+          <div>
+            <p class="text-sm font-bold text-gray-900">Tema Estreno 2027 activo</p>
+            <p class="text-xs text-gray-500">Se aplica de inmediato a todos los visitantes.</p>
+          </div>
+          <span class="relative inline-block w-12 h-7 flex-shrink-0">
+            <input type="checkbox" id="theme-2027-toggle" ${enabled ? "checked" : ""} class="peer sr-only" />
+            <span class="block w-12 h-7 bg-gray-300 peer-checked:bg-brand-mexican rounded-full transition-colors"></span>
+            <span class="absolute left-1 top-1 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></span>
+          </span>
+        </label>
+        <p id="theme-2027-status" class="text-xs font-semibold mt-2 hidden"></p>
+      </div>
+    </div>
+  `;
+}
+
+
 function posAccessCardHtml(posAccessSettings) {
   return `
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -196,10 +227,29 @@ export function createAjustesSection(onUnauthorized) {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             ${uploadCardHtml("logo", "Logotipo", settings.logo_url, "Se muestra en la barra de navegación. Recomendado: PNG con fondo transparente.")}
             ${uploadCardHtml("banner", "Banner Principal", settings.banner_url, "Se muestra en el banner del Home. Recomendado: JPG horizontal, ancho.")}
+            ${theme2027CardHtml(settings.theme_2027_enabled !== false)}
             ${posAccessCardHtml(posAccessSettings)}
             ${shippingSettingsCardHtml(shippingSettings, categories)}
           </div>
         `;
+
+        container.querySelector("#theme-2027-toggle")?.addEventListener("change", async (e) => {
+          const enabled = e.target.checked;
+          const statusEl = container.querySelector("#theme-2027-status");
+          statusEl.className = "text-xs font-semibold mt-2 text-gray-500";
+          statusEl.textContent = "Guardando...";
+          try {
+            await posAccessApi.updateThemeSettings(enabled);
+            settings.theme_2027_enabled = enabled;
+            invalidateSettingsCache();
+            statusEl.className = "text-xs font-semibold mt-2 text-emerald-600";
+            statusEl.textContent = enabled ? "Tema Estreno 2027 activado." : "Tema clásico restaurado.";
+          } catch (err) {
+            e.target.checked = !enabled;
+            statusEl.className = "text-xs font-semibold mt-2 text-red-600";
+            statusEl.textContent = err.message;
+          }
+        });
 
         container.querySelector("[data-save-pos-pin]").addEventListener("click", async () => {
           const btn = container.querySelector("[data-save-pos-pin]");

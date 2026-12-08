@@ -19,23 +19,88 @@ function categoryIconClass(name) {
 function paint(container, { categories, bundles, bestsellers, settings }) {
   const bannerSrcOrig = settings.banner_url || "https://placehold.co/1200x500/ffffff/FE81D4?text=Emprende+Con+Nosotros";
   const bannerSrc = optimizeSupabaseImageUrl(bannerSrcOrig, 1600, 700);
+  const isLaunch2027 = settings.theme_2027_enabled !== false;
 
   container.innerHTML = `
     <div class="animate-fade-in max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 bg-gray-50">
 
-      <div class="relative w-full min-h-[360px] md:h-[70vh] md:min-h-[500px] mt-6 mb-12 md:mb-24 rounded-3xl overflow-hidden shadow-2xl group">
-        <div class="absolute inset-0 bg-gradient-to-r from-gray-900/80 to-transparent z-10"></div>
+      <div class="relative w-full min-h-[380px] md:h-[70vh] md:min-h-[520px] mt-6 ${isLaunch2027 ? "mb-8 md:mb-10" : "mb-12 md:mb-24"} rounded-3xl overflow-hidden shadow-2xl group">
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/45 to-transparent z-10"></div>
         <img src="${escapeHtml(bannerSrc)}" width="1600" height="700" alt="Colección de bolsas artesanales del Bajío" fetchpriority="high" decoding="async" class="absolute inset-0 w-full h-full object-cover z-0 opacity-100 group-hover:scale-105 transition-transform duration-1000 ease-in-out" />
-        <div class="relative z-20 flex items-center h-full max-w-3xl px-4 py-6 md:px-16 animate-fade-in-up">
-          <div class="glass-dark p-5 md:p-12 rounded-2xl max-w-lg border-l-4 border-l-brand-salmon">
-            <h1 class="text-3xl md:text-5xl font-display font-bold text-white mb-6 leading-tight">Inicia tu negocio hoy con <span class="text-brand-salmon">precios de fábrica</span></h1>
-            <p class="text-gray-300 mb-8 font-sans text-lg">Impulsa tu emprendimiento con los diseños más innovadores del Bajío.</p>
-            <button data-nav="/categoria/Todos" class="bg-brand-mexican hover:bg-white hover:text-brand-mexican text-white font-bold py-3.5 px-8 transition-all duration-300 uppercase text-sm tracking-widest rounded-full shadow-lg hover:shadow-xl hover:-translate-y-1">
-              Descubrir Colección <i class="fa-solid fa-arrow-right ml-2"></i>
-            </button>
+        <div class="relative z-20 flex items-center h-full max-w-3xl px-4 py-8 md:px-16 animate-fade-in-up">
+          <div class="${isLaunch2027 ? "launch-2027-hero-card" : "glass-dark border-l-4 border-l-brand-salmon"} p-6 md:p-12 rounded-2xl max-w-xl">
+            ${
+              isLaunch2027
+                ? `<div class="inline-flex items-center gap-2 launch-2027-pill px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.18em] mb-5">
+                    <span>✦</span><span>Estreno 2027 · Nueva Temporada</span>
+                  </div>`
+                : ""
+            }
+            <h1 class="text-3xl md:text-5xl font-display font-bold text-white mb-5 leading-tight">
+              ${
+                isLaunch2027
+                  ? `Estrena tu negocio en <span class="launch-2027-gold">2027</span> con <span class="text-brand-pink">precios de fábrica</span>`
+                  : `Inicia tu negocio hoy con <span class="text-brand-salmon">precios de fábrica</span>`
+              }
+            </h1>
+            <p class="text-gray-200 mb-8 font-sans text-base md:text-lg leading-relaxed">
+              ${
+                isLaunch2027
+                  ? "Nueva tienda en línea renovada: combina modelos de la misma línea para alcanzar mayoreo y surte tu negocio desde cualquier lugar de México."
+                  : "Impulsa tu emprendimiento con los diseños más innovadores del Bajío."
+              }
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+              <button data-nav="/categoria/Todos" class="bg-brand-mexican hover:bg-white hover:text-brand-mexican text-white font-bold py-3.5 px-8 transition-all duration-300 uppercase text-sm tracking-widest rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5">
+                Descubrir Colección <i class="fa-solid fa-arrow-right ml-2"></i>
+              </button>
+              ${
+                isLaunch2027
+                  ? `<button data-nav="/categoria/Nuevos" class="bg-white/10 hover:bg-white/20 text-white border border-amber-200/40 font-bold py-3.5 px-6 transition-all duration-300 uppercase text-xs tracking-widest rounded-full">
+                      Ver Novedades 2027
+                    </button>`
+                  : ""
+              }
+            </div>
           </div>
         </div>
       </div>
+
+      ${
+        isLaunch2027
+          ? `
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-16 md:mb-20">
+        <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
+          <span class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-tags text-lg"></i></span>
+          <div>
+            <p class="font-display font-bold text-gray-900 text-sm">Precios de fábrica</p>
+            <p class="text-xs text-gray-500">Medio, mayoreo y súper</p>
+          </div>
+        </div>
+        <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
+          <span class="w-11 h-11 rounded-xl bg-brand-pink-light/30 text-brand-mexican flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-layer-group text-lg"></i></span>
+          <div>
+            <p class="font-display font-bold text-gray-900 text-sm">Mayoreo combinable</p>
+            <p class="text-xs text-gray-500">Mezcla diseños de tu línea</p>
+          </div>
+        </div>
+        <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
+          <span class="w-11 h-11 rounded-xl bg-blue-50 text-brand-blue-dark flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-truck-fast text-lg"></i></span>
+          <div>
+            <p class="font-display font-bold text-gray-900 text-sm">Envíos a todo México</p>
+            <p class="text-xs text-gray-500">Cotiza directo en carrito</p>
+          </div>
+        </div>
+        <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 flex items-center gap-3.5 shadow-sm">
+          <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-mobile-screen-button text-lg"></i></span>
+          <div>
+            <p class="font-display font-bold text-gray-900 text-sm">Nueva App 2027</p>
+            <p class="text-xs text-gray-500">Instálala en tu celular</p>
+          </div>
+        </div>
+      </div>`
+          : ""
+      }
 
       <div class="glass p-6 md:p-16 text-center max-w-4xl mx-auto rounded-3xl mb-24 shadow-sm border-white/50 relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-brand-salmon via-brand-mexican to-brand-salmon"></div>

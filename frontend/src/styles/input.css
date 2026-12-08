@@ -34,6 +34,28 @@
   .glass-dark {
     @apply bg-gray-900/80 backdrop-blur-lg border border-gray-700/50 shadow-lg;
   }
+  .launch-2027-bar {
+    background: linear-gradient(90deg, #0f172a 0%, #1e1b4b 35%, #3b0764 65%, #0f172a 100%);
+    border-bottom: 1px solid rgba(245, 215, 110, 0.35);
+  }
+  .launch-2027-gold {
+    background: linear-gradient(90deg, #f5d76e 0%, #fff1b8 50%, #d4af37 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .launch-2027-pill {
+    background: linear-gradient(135deg, rgba(245, 215, 110, 0.18), rgba(212, 175, 55, 0.08));
+    border: 1px solid rgba(245, 215, 110, 0.45);
+    color: #f8e396;
+  }
+  .launch-2027-hero-card {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 27, 75, 0.82));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(245, 215, 110, 0.28);
+    border-left: 4px solid #f5d76e;
+    box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.55);
+  }
   .hide-scrollbar::-webkit-scrollbar {
     height: 3px;
     width: 3px;

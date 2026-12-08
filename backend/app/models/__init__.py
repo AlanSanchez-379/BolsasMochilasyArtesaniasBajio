@@ -1,4 +1,5 @@
 from .user import User, UserRole
+from .pos_staff import PosStaff, PosPushSubscription, POS_STAFF_ROLES
 from .category import Category, SUBCATEGORIES, BUNDLE_SUBCATEGORIES, PRINT_TYPES, SUBCATEGORIES_BY_CATEGORY
 from .product import Product, ProductVariant, MAX_VARIANT_IMAGES
 from .setting import Setting
@@ -17,6 +18,9 @@ from .order import (
 __all__ = [
     "User",
     "UserRole",
+    "PosStaff",
+    "PosPushSubscription",
+    "POS_STAFF_ROLES",
     "Category",
     "SUBCATEGORIES",
     "BUNDLE_SUBCATEGORIES",
