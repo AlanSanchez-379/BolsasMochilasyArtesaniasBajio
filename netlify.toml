@@ -116,3 +116,9 @@
   from = "/venta-local/*"
   to = "/index.html"
   status = 200
+
+# Suspensión temporal: cualquier otra ruta también muestra el aviso de servicio en pausa
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 503
