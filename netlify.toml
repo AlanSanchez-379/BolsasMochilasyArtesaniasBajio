@@ -33,6 +33,7 @@
 [[headers]]
   for = "/manifest.webmanifest"
   [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
     Cache-Control = "no-cache, must-revalidate"
 
 [[headers]]
@@ -43,6 +44,7 @@
 [[headers]]
   for = "/venta-local/manifest.webmanifest"
   [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
     Cache-Control = "no-cache, must-revalidate"
 
 # Enrutamiento SPA (solo rutas públicas conocidas; los archivos reales siempre se sirven primero)
