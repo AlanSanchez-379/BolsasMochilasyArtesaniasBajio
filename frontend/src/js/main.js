@@ -90,6 +90,11 @@ initRouter();
 
 if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const isPos = window.location.pathname.startsWith("/venta-local");
+    if (isPos) {
+      navigator.serviceWorker.register("/venta-local/sw.js", { scope: "/venta-local/" }).catch(() => {});
+    } else {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
   });
 }

@@ -146,6 +146,11 @@ def serialize_order(order):
         "order_number": order.order_number,
         "channel": order.channel.value,
         "status": order.status.value,
+        "sold_by": (
+            {"id": str(order.sold_by.id), "name": order.sold_by.name, "email": order.sold_by.email}
+            if order.sold_by
+            else None
+        ),
         "payment_method": order.payment_method.value,
         "spei_payment_deadline": order.spei_payment_deadline.isoformat() if order.spei_payment_deadline else None,
         "payment_voucher_url": order.payment_voucher_url,

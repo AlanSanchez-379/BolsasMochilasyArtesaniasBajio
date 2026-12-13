@@ -140,6 +140,7 @@ function orderDetailHtml(o) {
         ${
           o.channel === "in_store"
             ? `<p class="text-sm text-gray-800 font-semibold">${escapeHtml(o.shipping.full_name || "Cliente de mostrador")}</p>
+               ${o.sold_by ? `<p class="text-xs text-purple-700 font-bold mt-1"><i class="fa-solid fa-user-tag mr-1"></i>Vendió: ${escapeHtml(o.sold_by.name)}</p>` : ""}
                <p class="text-sm text-gray-600 mt-1"><i class="fa-solid fa-store mr-1"></i>Comprado y entregado en tienda física, sin envío.</p>`
             : `<p class="text-sm text-gray-800 font-semibold">${escapeHtml(o.shipping.full_name)}</p>
                <p class="text-sm text-gray-600">${escapeHtml(o.shipping.phone)}</p>

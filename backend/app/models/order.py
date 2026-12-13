@@ -65,6 +65,13 @@ class Order(db.Model, UUIDPrimaryKeyMixin, TimestampMixin):
     order_number = db.Column(db.String(20), unique=True, nullable=False, default=_generate_order_number)
     # Nulo en ventas de Punto de Venta: no hay cuenta de cliente asociada (venta de mostrador).
     user_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
+    # Trabajador del Punto de Venta que registró esta venta (nulo en ventas online o históricas).
+    sold_by_staff_id = db.Column(
+        UUID(as_uuid=True),
+        db.ForeignKey("pos_staff.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     channel = db.Column(db.Enum(OrderChannel, name="order_channel"), nullable=False, default=OrderChannel.ONLINE)
 
     # Información de envío (Documento de Requerimientos secc. 5). Nula en ventas de
@@ -125,6 +132,7 @@ class Order(db.Model, UUIDPrimaryKeyMixin, TimestampMixin):
     total = db.Column(db.Numeric(10, 2), nullable=False)
 
     user = db.relationship("User", back_populates="orders")
+    sold_by = db.relationship("PosStaff", lazy="selectin")
     items = db.relationship("OrderItem", back_populates="order", cascade="all, delete-orphan", lazy="selectin")
 
     def __repr__(self):

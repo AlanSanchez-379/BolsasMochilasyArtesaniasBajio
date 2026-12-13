@@ -160,12 +160,39 @@ async function posAccessUpload(path, formData) {
 }
 
 export const posAccessApi = {
-  login: (password) => posAccessFetch("/pos-access/login", { method: "POST", body: JSON.stringify({ password }) }),
+  login: (credentials) => {
+    const body = typeof credentials === "string" ? { password: credentials } : credentials;
+    return posAccessFetch("/pos-access/login", { method: "POST", body: JSON.stringify(body) });
+  },
   logout: () => posAccessFetch("/pos-access/logout", { method: "POST" }),
   me: () => posAccessFetch("/pos-access/me"),
   listProducts: () => posAccessFetch("/pos-access/products"),
   sale: (payload) => posAccessFetch("/pos-access/sale", { method: "POST", body: JSON.stringify(payload) }),
-  stats: (period) => posAccessFetch(period ? `/pos-access/stats?period=${period}` : "/pos-access/stats"),
+  stats: (period, staffId) => {
+    const params = new URLSearchParams();
+    if (period) params.set("period", period);
+    if (staffId) params.set("staff_id", staffId);
+    const qs = params.toString();
+    return posAccessFetch(qs ? `/pos-access/stats?${qs}` : "/pos-access/stats");
+  },
+  listStaff: () => posAccessFetch("/pos-access/staff"),
+  createStaff: (payload) => posAccessFetch("/pos-access/staff", { method: "POST", body: JSON.stringify(payload) }),
+  updateStaff: (id, payload) =>
+    posAccessFetch(`/pos-access/staff/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  getPushPublicKey: () => posAccessFetch("/pos-access/push/public-key"),
+  subscribePush: (subscription, device_label) =>
+    posAccessFetch("/pos-access/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ subscription, device_label }),
+    }),
+  unsubscribePush: (endpoint) =>
+    posAccessFetch("/pos-access/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
+  sendTestPush: () => posAccessFetch("/pos-access/push/test", { method: "POST" }),
+  updateThemeSettings: (theme_2027_enabled) =>
+    posAccessFetch("/admin/theme-settings", {
+      method: "PATCH",
+      body: JSON.stringify({ theme_2027_enabled }),
+    }),
   updateOrderStatus: (id, status) =>
     posAccessFetch(`/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
 

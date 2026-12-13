@@ -1,5 +1,6 @@
 import { posAccessApi } from "../../api.js";
 import { onRouteChange } from "../../router.js";
+import { escapeHtml } from "../../html.js";
 import { createDashboardSection } from "./dashboard.js";
 import { createSaleSection } from "./cobrar.js";
 import { createCatalogoSection } from "./catalogo.js";
@@ -7,6 +8,7 @@ import { createPaquetesSection } from "./paquetes.js";
 import { createPedidosSection } from "./pedidos.js";
 import { createAjustesSection } from "./ajustes.js";
 import { createTicketSection } from "./ticket.js";
+import { createEquipoSection } from "./equipo.js";
 
 function isTypingTarget(target) {
   if (!target) return false;
@@ -92,25 +94,57 @@ function showShortcutsModal(allowedSections) {
   overlay.querySelector("#close-shortcuts-btn").addEventListener("click", close);
 }
 
-function gateHtml() {
+function gateHtml(mode = "email") {
   return `
     <div class="min-h-screen flex items-center justify-center bg-gray-50 px-4 relative overflow-hidden">
-      <!-- Decoraciones de fondo -->
       <div class="absolute -top-32 -right-32 w-96 h-96 bg-brand-pink/20 rounded-full blur-3xl mix-blend-multiply"></div>
       <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-brand-mexican/10 rounded-full blur-3xl mix-blend-multiply"></div>
 
-      <div class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-white p-8 sm:p-10 w-full max-w-sm text-center relative z-10 animate-fade-in-up">
-        <div class="w-20 h-20 mx-auto bg-gradient-to-tr from-brand-pink to-brand-mexican rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-brand-pink/30">
-          <i class="fa-solid fa-cash-register text-4xl text-white"></i>
+      <div class="bg-white/90 backdrop-blur-xl rounded-3xl shadow-xl border border-white p-7 sm:p-9 w-full max-w-sm relative z-10 animate-fade-in-up">
+        <div class="text-center mb-6">
+          <div class="w-16 h-16 mx-auto bg-gradient-to-tr from-brand-pink to-brand-mexican rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-brand-pink/30">
+            <i class="fa-solid fa-cash-register text-3xl text-white"></i>
+          </div>
+          <h1 class="text-2xl font-display font-bold text-gray-900 tracking-tight">Punto de Venta</h1>
+          <p class="text-xs text-gray-500 mt-1">Bolsas, Mochilas y Artesanías del Bajío</p>
         </div>
-        <h1 class="text-2xl font-display font-bold text-gray-900 mb-1 tracking-tight">Punto de Venta</h1>
-        <p class="text-sm text-gray-500 mb-8 font-sans">Ingresa el PIN de seguridad</p>
-        <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"
-          class="w-full text-center text-3xl tracking-[1em] px-4 py-4 bg-gray-50/50 border border-gray-200 rounded-xl mb-4 outline-none focus:border-brand-pink focus:bg-white focus:ring-4 focus:ring-brand-pink/10 transition-all font-mono" />
-        <p id="pin-error" class="text-red-500 text-sm mb-4 hidden font-medium"></p>
-        <button id="pin-submit" class="w-full bg-gray-900 hover:bg-brand-mexican text-white font-bold py-4 rounded-xl transition-colors shadow-md hover:shadow-lg uppercase tracking-wider text-sm">
-          Ingresar al Sistema
-        </button>
+
+        <div class="grid grid-cols-2 bg-gray-100 p-1 rounded-xl mb-5">
+          <button type="button" data-login-mode="email" class="py-2 rounded-lg text-xs font-bold transition-all ${
+            mode === "email" ? "bg-white text-brand-mexican shadow-sm" : "text-gray-500 hover:text-gray-800"
+          }"><i class="fa-solid fa-user mr-1"></i>Cuenta personal</button>
+          <button type="button" data-login-mode="pin" class="py-2 rounded-lg text-xs font-bold transition-all ${
+            mode === "pin" ? "bg-white text-brand-mexican shadow-sm" : "text-gray-500 hover:text-gray-800"
+          }"><i class="fa-solid fa-key mr-1"></i>PIN de tienda</button>
+        </div>
+
+        <form id="pos-login-form" class="space-y-3.5">
+          ${
+            mode === "email"
+              ? `
+            <div>
+              <label for="pos-email-input" class="block text-xs font-bold text-gray-700 mb-1">Correo</label>
+              <input id="pos-email-input" type="email" required autocomplete="username" placeholder="nombre@bolsasdelbajio.com"
+                class="w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-xl text-sm outline-none focus:border-brand-pink focus:bg-white focus:ring-4 focus:ring-brand-pink/10 transition-all" />
+            </div>
+            <div>
+              <label for="pos-password-input" class="block text-xs font-bold text-gray-700 mb-1">Contraseña</label>
+              <input id="pos-password-input" type="password" required autocomplete="current-password" placeholder="••••••••"
+                class="w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-xl text-sm outline-none focus:border-brand-pink focus:bg-white focus:ring-4 focus:ring-brand-pink/10 transition-all" />
+            </div>`
+              : `
+            <div>
+              <label for="pin-input" class="block text-xs font-bold text-gray-700 mb-1 text-center">PIN de seguridad</label>
+              <input id="pin-input" type="password" inputmode="numeric" required autocomplete="off" placeholder="••••"
+                class="w-full text-center text-3xl tracking-[0.8em] px-4 py-3.5 bg-gray-50/70 border border-gray-200 rounded-xl outline-none focus:border-brand-pink focus:bg-white focus:ring-4 focus:ring-brand-pink/10 transition-all font-mono" />
+            </div>`
+          }
+
+          <p id="pin-error" class="text-red-500 text-xs text-center hidden font-semibold"></p>
+          <button id="pin-submit" type="submit" class="w-full bg-gray-900 hover:bg-brand-mexican text-white font-bold py-3.5 rounded-xl transition-colors shadow-md hover:shadow-lg uppercase tracking-wider text-xs">
+            Ingresar al Sistema
+          </button>
+        </form>
       </div>
     </div>
   `;
@@ -119,6 +153,7 @@ function gateHtml() {
 const SECTIONS = [
   { id: "cobrar", label: "Cobrar", icon: "fa-cash-register", create: createSaleSection },
   { id: "dashboard", label: "Dashboard", icon: "fa-chart-pie", create: createDashboardSection },
+  { id: "equipo", label: "Equipo", icon: "fa-users", create: createEquipoSection },
   { id: "catalogo", label: "Catálogo", icon: "fa-box", create: createCatalogoSection },
   { id: "paquetes", label: "Paquetes", icon: "fa-gift", create: createPaquetesSection },
   { id: "pedidos", label: "Pedidos", icon: "fa-truck", create: createPedidosSection },
@@ -142,51 +177,75 @@ export async function renderPosAccess(container) {
 
   let unlocked = false;
   let userRole = "admin";
+  let currentStaff = null;
   try {
     const res = await posAccessApi.me();
     unlocked = true;
     userRole = res.role || "admin";
+    currentStaff = res.staff || null;
     window.posRole = userRole;
+    window.posStaff = currentStaff;
   } catch {
     unlocked = false;
   }
+
+  let loginMode = "email";
 
   function renderGate() {
     if (activeCleanup) {
       activeCleanup();
       activeCleanup = null;
     }
-    container.innerHTML = gateHtml();
-    const input = container.querySelector("#pin-input");
+    container.innerHTML = gateHtml(loginMode);
+
+    container.querySelectorAll("[data-login-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        loginMode = btn.dataset.loginMode;
+        renderGate();
+      });
+    });
+
+    const form = container.querySelector("#pos-login-form");
     const errorEl = container.querySelector("#pin-error");
     const submitBtn = container.querySelector("#pin-submit");
 
-    async function submit() {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
       errorEl.classList.add("hidden");
       submitBtn.disabled = true;
       submitBtn.textContent = "Verificando...";
       try {
-        const res = await posAccessApi.login(input.value);
+        const payload =
+          loginMode === "email"
+            ? {
+                email: container.querySelector("#pos-email-input").value.trim(),
+                password: container.querySelector("#pos-password-input").value,
+              }
+            : { password: container.querySelector("#pin-input").value };
+
+        const res = await posAccessApi.login(payload);
         if (res.token) {
           sessionStorage.setItem("pos_token", res.token);
           localStorage.removeItem("pos_token");
         }
         userRole = res.role || "admin";
+        currentStaff = res.staff || null;
         window.posRole = userRole;
+        window.posStaff = currentStaff;
         renderMain();
       } catch (err) {
         errorEl.textContent = err.message;
         errorEl.classList.remove("hidden");
         submitBtn.disabled = false;
-        submitBtn.textContent = "Entrar";
+        submitBtn.textContent = "Ingresar al Sistema";
       }
-    }
-
-    submitBtn.addEventListener("click", submit);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") submit();
     });
-    input.focus();
+
+    if (loginMode === "email") {
+      container.querySelector("#pos-email-input")?.focus();
+    } else {
+      container.querySelector("#pin-input")?.focus();
+    }
   }
 
   function renderMain() {
@@ -194,7 +253,10 @@ export async function renderPosAccess(container) {
     let sectionToken = 0;
     let currentSectionInstance = null;
     const allowedSections = SECTIONS.filter((s) => {
-      if (userRole === "employee" && (s.id === "dashboard" || s.id === "pedidos" || s.id === "ajustes" || s.id === "ticket")) {
+      if (
+        userRole === "employee" &&
+        (s.id === "dashboard" || s.id === "equipo" || s.id === "pedidos" || s.id === "ajustes" || s.id === "ticket")
+      ) {
         return false;
       }
       return true;
@@ -233,27 +295,36 @@ export async function renderPosAccess(container) {
       document.getElementById("pos-shortcuts-modal")?.remove();
     };
 
+    const userBadgeLabel = currentStaff
+      ? `${currentStaff.name.split(" ")[0]} · ${userRole === "admin" ? "Admin" : "Cajero"}`
+      : userRole === "admin"
+        ? "Admin (PIN)"
+        : "Cajero (PIN)";
+
     function render() {
       cleanupCurrentSection();
       container.innerHTML = `
         <div class="min-h-screen bg-[#F4F4F9]">
-          <header class="bg-white/80 backdrop-blur-md border-b border-gray-200/60 sticky top-0 z-30 shadow-sm">
+          <header class="bg-white/85 backdrop-blur-md border-b border-gray-200/60 sticky top-0 z-30 shadow-sm">
             <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 overflow-hidden">
               
               <!-- Logo / Título -->
-              <h1 class="font-display font-bold text-gray-900 flex items-center gap-3 flex-shrink-0">
+              <div class="flex items-center gap-3 flex-shrink-0">
                 <span class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-pink to-brand-mexican text-white flex items-center justify-center flex-shrink-0 shadow-md">
                   <i class="fa-solid fa-store text-lg"></i>
                 </span>
-                <span class="hidden md:inline tracking-tight text-lg">Punto de Venta</span>
-              </h1>
+                <div class="hidden md:block leading-tight">
+                  <h1 class="font-display font-bold text-gray-900 tracking-tight text-base">Punto de Venta</h1>
+                  <p class="text-[11px] font-semibold text-gray-500">${escapeHtml(userBadgeLabel)}</p>
+                </div>
+              </div>
               
               <!-- Navegación -->
-              <div class="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 hide-scrollbar pb-1 -mb-1 px-2">
+              <div class="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 hide-scrollbar pb-1 -mb-1 px-1">
                 ${allowedSections
                   .map(
                     (s, idx) => `
-                  <button data-section="${s.id}" title="${s.label} (Alt+${idx + 1})" class="section-btn flex-shrink-0 px-3 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 flex items-center gap-1.5 ${
+                  <button data-section="${s.id}" title="${s.label} (Alt+${idx + 1})" class="section-btn flex-shrink-0 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 flex items-center gap-1.5 ${
                       activeSection === s.id ? "bg-brand-mexican text-white shadow-md shadow-brand-mexican/20" : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                     }">
                     <i class="fa-solid ${s.icon}"></i>
@@ -270,7 +341,6 @@ export async function renderPosAccess(container) {
               <div class="flex items-center gap-2 flex-shrink-0">
                 <button id="shortcuts-help-btn" title="Atajos de teclado (F1 o ?)" class="hidden sm:flex items-center gap-1.5 text-gray-500 hover:text-brand-mexican text-xs font-bold bg-gray-50 hover:bg-brand-pink-light/20 px-3 py-2 rounded-xl transition-colors">
                   <i class="fa-solid fa-keyboard"></i>
-                  <span class="hidden lg:inline uppercase text-[10px] tracking-widest">Atajos</span>
                   <kbd class="text-[9px] font-mono bg-white border border-gray-200 px-1 rounded">?</kbd>
                 </button>
                 <button id="logout-btn" title="Cerrar Sesión" class="flex items-center gap-2 text-gray-400 hover:text-red-500 text-sm font-bold bg-gray-50 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors">
@@ -299,6 +369,8 @@ export async function renderPosAccess(container) {
         sessionStorage.removeItem("pos_token");
         localStorage.removeItem("pos_token");
         window.posRole = null;
+        window.posStaff = null;
+        currentStaff = null;
         try {
           await posAccessApi.logout();
         } finally {

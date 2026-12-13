@@ -3,7 +3,7 @@ from functools import wraps
 from flask import request, jsonify, g, current_app
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
-from app.models import User
+from app.models import User, PosStaff
 from .supabase_client import get_supabase
 
 
@@ -62,8 +62,14 @@ def _pos_access_serializer():
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="pos-access")
 
 
-def issue_pos_access_token(role="admin"):
-    return _pos_access_serializer().dumps({"ok": True, "role": role})
+def issue_pos_access_token(role="admin", staff=None):
+    payload = {"ok": True, "role": role}
+    if staff is not None:
+        payload["staff_id"] = str(staff.id)
+        payload["staff_name"] = staff.name
+        payload["staff_email"] = staff.email
+        payload["role"] = staff.role
+    return _pos_access_serializer().dumps(payload)
 
 
 def verify_pos_access_token(token):
@@ -73,49 +79,72 @@ def verify_pos_access_token(token):
         data = _pos_access_serializer().loads(token, max_age=POS_ACCESS_MAX_AGE)
     except (BadSignature, SignatureExpired):
         return None
-    
-    if data.get("ok"):
-        return data.get("role", "admin")
-    return None
+
+    if not data.get("ok"):
+        return None
+
+    staff_id = data.get("staff_id")
+    if staff_id:
+        staff = PosStaff.query.get(staff_id)
+        # Si la dueña desactivó o eliminó la cuenta, revocamos la sesión al instante.
+        if not staff or not staff.is_active:
+            return None
+        return {
+            "role": staff.role,
+            "staff_id": str(staff.id),
+            "staff_name": staff.name,
+            "staff_email": staff.email,
+        }
+
+    return {
+        "role": data.get("role", "admin"),
+        "staff_id": None,
+        "staff_name": None,
+        "staff_email": None,
+    }
 
 
 def _pos_token_from_request():
-    token = request.cookies.get(POS_ACCESS_COOKIE_NAME)
-    if not token:
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ", 1)[1]
-    return token
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        return auth_header.split(" ", 1)[1]
+    return request.cookies.get(POS_ACCESS_COOKIE_NAME)
+
+
+def _attach_pos_identity(identity):
+    g.pos_role = identity["role"]
+    g.pos_staff_id = identity["staff_id"]
+    g.pos_staff_name = identity["staff_name"]
+    g.pos_staff_email = identity["staff_email"]
 
 
 def pos_access_required(fn):
-    """Cualquiera de los dos PINs (admin o empleado) -- para lo que un cajero
-    legítimamente necesita: vender, ver el catálogo, consultar su propia sesión."""
+    """Cualquier usuario autenticado del POS (admin o empleado, por cuenta o PIN) --
+    para lo que un cajero legítimamente necesita: vender, ver catálogo, consultar sesión."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        role = verify_pos_access_token(_pos_token_from_request())
-        if not role:
-            return jsonify({"message": "Ingresa el PIN de la tienda."}), 401
+        identity = verify_pos_access_token(_pos_token_from_request())
+        if not identity:
+            return jsonify({"message": "Inicia sesión en el Punto de Venta."}), 401
 
-        g.pos_role = role
+        _attach_pos_identity(identity)
         return fn(*args, **kwargs)
 
     return wrapper
 
 
 def pos_admin_required(fn):
-    """Solo el PIN de administrador -- ajustes, catálogo (alta/edición/borrado),
-    pedidos, envíos. El PIN de empleado nunca debe llegar a estos endpoints, aunque
-    los mande directo a la API sin pasar por la interfaz."""
+    """Solo administradores -- equipo, ajustes, catálogo (alta/edición/borrado),
+    pedidos, envíos y alertas push."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        role = verify_pos_access_token(_pos_token_from_request())
-        if not role:
-            return jsonify({"message": "Ingresa el PIN de la tienda."}), 401
-        if role != "admin":
-            return jsonify({"message": "Esta acción requiere el PIN de administrador."}), 403
+        identity = verify_pos_access_token(_pos_token_from_request())
+        if not identity:
+            return jsonify({"message": "Inicia sesión en el Punto de Venta."}), 401
+        if identity["role"] != "admin":
+            return jsonify({"message": "Esta acción requiere permisos de administrador."}), 403
 
-        g.pos_role = role
+        _attach_pos_identity(identity)
         return fn(*args, **kwargs)
 
     return wrapper

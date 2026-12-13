@@ -6,6 +6,7 @@ from app.models import (
     Order,
     OrderItem,
     OrderChannel,
+    PosStaff,
     Product,
     ProductVariant,
     SUCCESSFUL_ORDER_STATUSES,
@@ -41,10 +42,119 @@ def _profit_sum(order_query):
     )
 
 
-def get_admin_stats_data(period="all"):
-    """Estadísticas del negocio: ganancias/utilidad totales y por canal, alertas de
-    stock bajo, pedidos pendientes de validar, y pedidos recientes. Compartido entre
-    el panel de admin completo y el dashboard de la liga de venta local (/venta-local)."""
+def _build_staff_performance(in_store_orders):
+    """Agrupa las ventas físicas exitosas por trabajador (PosStaff): monto vendido,
+    piezas, modelos más vendidos y detalle cronológico de cada venta."""
+    all_staff = PosStaff.query.order_by(PosStaff.is_active.desc(), PosStaff.name.asc()).all()
+    buckets = {}
+    for s in all_staff:
+        buckets[str(s.id)] = {
+            "staff_id": str(s.id),
+            "name": s.name,
+            "email": s.email,
+            "role": s.role,
+            "is_active": s.is_active,
+            "sales_count": 0,
+            "total_earnings": 0.0,
+            "total_pieces": 0,
+            "_models": {},
+            "recent_sales": [],
+        }
+
+    unassigned_key = "__unassigned__"
+    for order in in_store_orders:
+        key = str(order.sold_by_staff_id) if order.sold_by_staff_id else unassigned_key
+        if key not in buckets:
+            if key == unassigned_key:
+                buckets[unassigned_key] = {
+                    "staff_id": None,
+                    "name": "Sin vendedor asignado (PIN / histórico)",
+                    "email": None,
+                    "role": "admin",
+                    "is_active": True,
+                    "sales_count": 0,
+                    "total_earnings": 0.0,
+                    "total_pieces": 0,
+                    "_models": {},
+                    "recent_sales": [],
+                }
+            else:
+                buckets[key] = {
+                    "staff_id": key,
+                    "name": order.sold_by.name if order.sold_by else "Usuario eliminado",
+                    "email": order.sold_by.email if order.sold_by else None,
+                    "role": order.sold_by.role if order.sold_by else "employee",
+                    "is_active": order.sold_by.is_active if order.sold_by else False,
+                    "sales_count": 0,
+                    "total_earnings": 0.0,
+                    "total_pieces": 0,
+                    "_models": {},
+                    "recent_sales": [],
+                }
+
+        b = buckets[key]
+        b["sales_count"] += 1
+        b["total_earnings"] += float(order.total)
+
+        order_pieces = 0
+        order_items_summary = []
+        for item in order.items:
+            if item.bundle_parent_item_id:
+                continue
+            qty = int(item.quantity or 0)
+            unit_p = float(item.unit_price)
+            order_pieces += qty
+            pname = item.product.name if item.product else "Producto eliminado"
+            vcolor = item.variant.color if item.variant else ""
+            m = b["_models"].setdefault(pname, {"product_name": pname, "pieces": 0, "revenue": 0.0})
+            m["pieces"] += qty
+            m["revenue"] += unit_p * qty
+            order_items_summary.append(
+                {
+                    "product_name": pname,
+                    "variant_color": vcolor,
+                    "quantity": qty,
+                    "unit_price": unit_p,
+                }
+            )
+
+        b["total_pieces"] += order_pieces
+        if len(b["recent_sales"]) < 30:
+            b["recent_sales"].append(
+                {
+                    "id": str(order.id),
+                    "order_number": order.order_number,
+                    "customer_name": order.shipping_full_name or "Mostrador",
+                    "total": float(order.total),
+                    "pieces": order_pieces,
+                    "payment_method": order.payment_method.value,
+                    "status": order.status.value,
+                    "created_at": order.created_at.isoformat(),
+                    "items": order_items_summary,
+                }
+            )
+
+    result = []
+    for key, b in buckets.items():
+        if key == unassigned_key and b["sales_count"] == 0:
+            continue
+        models_sorted = sorted(
+            b.pop("_models").values(),
+            key=lambda m: (-m["pieces"], -m["revenue"]),
+        )[:12]
+        b["total_earnings"] = round(b["total_earnings"], 2)
+        for m in models_sorted:
+            m["revenue"] = round(m["revenue"], 2)
+        b["top_models"] = models_sorted
+        result.append(b)
+
+    result.sort(key=lambda r: (r["staff_id"] is None, -r["total_earnings"], -r["sales_count"], r["name"].lower()))
+    return result
+
+
+def get_admin_stats_data(period="all", staff_id=None):
+    """Estadísticas del negocio: ganancias/utilidad totales y por canal, rendimiento
+    por trabajador, alertas de stock bajo, pedidos pendientes de validar y pedidos recientes."""
 
     successful = Order.query.filter(Order.status.in_(SUCCESSFUL_ORDER_STATUSES))
 
@@ -68,6 +178,9 @@ def get_admin_stats_data(period="all"):
             start_utc = start_local.astimezone(datetime.timezone.utc)
             successful = successful.filter(Order.created_at >= start_utc)
 
+    if staff_id:
+        successful = successful.filter(Order.sold_by_staff_id == staff_id)
+
     total_earnings = successful.with_entities(db.func.coalesce(db.func.sum(Order.total), 0)).scalar()
     total_sales = successful.count()
     total_profit = _profit_sum(successful)
@@ -79,10 +192,11 @@ def get_admin_stats_data(period="all"):
     online_profit = _profit_sum(online_q)
     in_store_profit = _profit_sum(in_store_q)
 
+    in_store_orders = in_store_q.order_by(Order.created_at.desc()).all()
+    staff_performance = _build_staff_performance(in_store_orders)
+
     pending_orders = Order.query.filter(Order.status.in_(PENDING_ORDER_STATUSES)).order_by(Order.created_at.asc()).all()
 
-    # Alertas de inventario: variantes en o por debajo de su umbral de stock bajo,
-    # las más urgentes (menos stock) primero.
     low_stock_variants = (
         ProductVariant.query.join(Product)
         .filter(ProductVariant.stock <= ProductVariant.low_stock_threshold)
@@ -91,15 +205,15 @@ def get_admin_stats_data(period="all"):
         .all()
     )
 
-    recent_orders = Order.query.order_by(Order.created_at.desc()).limit(8).all()
+    recent_orders = Order.query.order_by(Order.created_at.desc()).limit(10).all()
 
-    # Costo total de inventario físico
     inventory_cost = (
         db.session.query(db.func.sum(ProductVariant.stock * db.func.coalesce(Product.cost_price, 0)))
         .select_from(ProductVariant)
         .join(Product)
         .filter(ProductVariant.stock > 0)
-        .scalar() or 0
+        .scalar()
+        or 0
     )
 
     return {
@@ -115,6 +229,7 @@ def get_admin_stats_data(period="all"):
             "profit": float(in_store_profit),
             "sales": in_store_q.count(),
         },
+        "staff_performance": staff_performance,
         "low_stock": [
             {
                 "variant_id": str(v.id),
@@ -132,6 +247,7 @@ def get_admin_stats_data(period="all"):
                 "order_number": o.order_number,
                 "channel": o.channel.value,
                 "customer_name": o.shipping_full_name,
+                "sold_by_name": o.sold_by.name if o.sold_by else None,
                 "total": float(o.total),
                 "payment_method": o.payment_method.value,
                 "status": o.status.value,
@@ -146,6 +262,7 @@ def get_admin_stats_data(period="all"):
                 "order_number": o.order_number,
                 "channel": o.channel.value,
                 "customer_name": o.shipping_full_name or "Venta en mostrador",
+                "sold_by_name": o.sold_by.name if o.sold_by else None,
                 "total": float(o.total),
                 "status": o.status.value,
                 "created_at": o.created_at.isoformat(),

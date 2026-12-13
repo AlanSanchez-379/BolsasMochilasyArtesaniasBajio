@@ -59,13 +59,25 @@ export async function renderNavbar(container) {
   applyFavicon(settings.logo_url);
   const count = cartItemsCount();
 
+  const isLaunch2027 = settings.theme_2027_enabled !== false;
+
   container.innerHTML = `
     <nav class="bg-brand-pink sticky top-0 z-50 shadow-md">
-      <div class="bg-gray-900 text-center py-2 shadow-sm relative overflow-hidden">
-        <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.12em] text-white relative z-10">
-          Envíos a todo México · Precios de fábrica y descuentos por volumen
-        </p>
-      </div>
+      ${
+        isLaunch2027
+          ? `<div class="launch-2027-bar text-center py-2.5 px-3 shadow-sm relative overflow-hidden">
+              <p class="text-[11px] sm:text-xs md:text-sm font-extrabold uppercase tracking-[0.16em] text-white relative z-10">
+                <span class="launch-2027-gold">✦ ESTRENO 2027 ✦</span>
+                <span class="mx-2 text-amber-200/70">·</span>
+                Nueva colección y precios de fábrica · Envíos a todo México
+              </p>
+            </div>`
+          : `<div class="bg-gray-900 text-center py-2 shadow-sm relative overflow-hidden">
+              <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.12em] text-white relative z-10">
+                Envíos a todo México · Precios de fábrica y descuentos por volumen
+              </p>
+            </div>`
+      }
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between gap-4 lg:gap-8 h-24 relative">
           <div class="flex-shrink-0 flex items-center cursor-pointer max-w-[50%]" data-nav="/">

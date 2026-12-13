@@ -43,6 +43,7 @@ def _public_settings_dict():
         "banner_url": settings.get("banner_url"),
         "paypal_receiving_email": settings.get("paypal_receiving_email"),
         "spei_clabe": settings.get("spei_clabe"),
+        "theme_2027_enabled": settings.get("theme_2027_enabled", "true") != "false",
     }
 
 

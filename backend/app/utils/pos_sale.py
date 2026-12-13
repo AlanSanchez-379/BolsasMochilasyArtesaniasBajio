@@ -22,7 +22,14 @@ PRICE_TIER_FIELDS = {
 }
 
 
-def execute_pos_sale(items_payload, payment_method, customer_name, shipping=None, shipping_cost=None):
+def execute_pos_sale(
+    items_payload,
+    payment_method,
+    customer_name,
+    shipping=None,
+    shipping_cost=None,
+    sold_by_staff_id=None,
+):
     """Punto de Venta: venta de mostrador en tienda física. El stock se descuenta al
     instante. Compartido entre el POS del admin completo y la liga con PIN de venta
     local (/venta-local).
@@ -128,6 +135,7 @@ def execute_pos_sale(items_payload, payment_method, customer_name, shipping=None
 
     order = Order(
         user_id=None,
+        sold_by_staff_id=sold_by_staff_id,
         channel=OrderChannel.IN_STORE,
         shipping_full_name=shipping.get("full_name") or customer_name,
         shipping_phone=shipping.get("phone"),

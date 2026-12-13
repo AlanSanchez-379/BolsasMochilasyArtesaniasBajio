@@ -83,3 +83,48 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Soporte Web Push también en el Service Worker raíz (por si se activa desde la PWA principal).
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Nueva venta · POS Bajío",
+    body: "Se registró una venta en el Punto de Venta.",
+    url: "/venta-local/",
+    tag: "pos-sale",
+  };
+  if (event.data) {
+    try {
+      payload = { ...payload, ...event.data.json() };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/venta-local/icons/pos-icon-192.png",
+      badge: "/venta-local/icons/pos-icon-192.png",
+      tag: payload.tag || "pos-sale",
+      renotify: true,
+      vibrate: [180, 80, 180],
+      data: { url: payload.url || "/venta-local/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || "/venta-local/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.includes("/venta-local") && "focus" in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
