@@ -9,9 +9,25 @@ const NAV_LINKS = [
   { label: "Inicio", href: "/" },
   { label: "Tienda", href: "/categoria/Todos" },
   { label: "Ofertas", href: "/categoria/Ofertas" },
-  // { label: "Paquetes", href: "/categoria/Paquetes" },
-  { label: "Nuevos Productos", href: "/categoria/Nuevos" },
+  { label: "Nuevos", href: "/categoria/Nuevos" },
+  { label: "Cómo Emprender", section: "como-emprender" },
 ];
+
+function goToSection(sectionId) {
+  const tryScroll = () => {
+    const el = document.getElementById(sectionId);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  };
+  if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
+    if (tryScroll()) return;
+  }
+  try {
+    sessionStorage.setItem("bmab_scroll_section", sectionId);
+  } catch (_) {}
+  navigate("/");
+}
 
 function userMenuHtml() {
   if (!state.currentUser) {
@@ -66,10 +82,10 @@ export async function renderNavbar(container) {
       ${
         isLaunch2027
           ? `<div class="launch-2027-bar text-center py-2.5 px-3 shadow-sm relative overflow-hidden">
-              <p class="text-[11px] sm:text-xs md:text-sm font-extrabold uppercase tracking-[0.16em] text-white relative z-10">
-                <span class="launch-2027-gold">✦ ESTRENO 2027 ✦</span>
+              <p class="text-[11px] sm:text-xs md:text-sm font-extrabold uppercase tracking-[0.14em] text-white relative z-10">
+                <span class="launch-2027-gold">✦ GRAN ESTRENO 2027 ✦</span>
                 <span class="mx-2 text-amber-200/70">·</span>
-                Nueva colección y precios de fábrica · Envíos a todo México
+                Edición Enero · Nueva tienda online con precios de fábrica y envíos a todo México
               </p>
             </div>`
           : `<div class="bg-gray-900 text-center py-2 shadow-sm relative overflow-hidden">
@@ -79,15 +95,21 @@ export async function renderNavbar(container) {
             </div>`
       }
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between gap-4 lg:gap-8 h-24 relative">
+        <div class="flex items-center justify-between gap-4 lg:gap-6 h-24 relative">
           <div class="flex-shrink-0 flex items-center cursor-pointer max-w-[50%]" data-nav="/">
             ${logoHtml(settings)}
           </div>
 
-          <div class="hidden lg:flex items-center space-x-8 flex-shrink-0">
-            ${NAV_LINKS.map(
-              (link) => `
-              <button data-nav="${link.href}" class="relative text-sm font-bold text-gray-900 hover:text-gray-700 transition-colors uppercase tracking-widest whitespace-nowrap group">
+          <div class="hidden lg:flex items-center space-x-6 flex-shrink-0">
+            ${NAV_LINKS.map((link) =>
+              link.section
+                ? `
+              <button type="button" data-scroll-section="${link.section}" class="relative text-sm font-bold text-gray-900 hover:text-gray-700 transition-colors uppercase tracking-wider whitespace-nowrap group inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-rocket text-xs text-brand-mexican"></i>${link.label}
+                <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-white transition-all group-hover:w-full"></span>
+              </button>`
+                : `
+              <button data-nav="${link.href}" class="relative text-sm font-bold text-gray-900 hover:text-gray-700 transition-colors uppercase tracking-wider whitespace-nowrap group">
                 ${link.label}
                 <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-white transition-all group-hover:w-full"></span>
               </button>`
@@ -155,8 +177,13 @@ export async function renderNavbar(container) {
           </div>
         </div>
         <div class="px-4 pt-2 pb-2 space-y-1">
-          ${NAV_LINKS.map(
-            (link) => `
+          ${NAV_LINKS.map((link) =>
+            link.section
+              ? `
+            <button type="button" data-scroll-section="${link.section}" class="mobile-nav-link block w-full text-left px-4 py-3 rounded-md text-sm font-bold text-brand-mexican hover:bg-pink-50 uppercase tracking-widest">
+              <i class="fa-solid fa-rocket mr-2"></i>${link.label}
+            </button>`
+              : `
             <button data-nav="${link.href}" class="mobile-nav-link block w-full text-left px-4 py-3 rounded-md text-sm font-bold text-gray-700 hover:text-brand-pink hover:bg-gray-50 uppercase tracking-widest">
               ${link.label}
             </button>`
@@ -185,6 +212,10 @@ export async function renderNavbar(container) {
   `;
 
   bindNavLinks(container);
+
+  container.querySelectorAll("[data-scroll-section]").forEach((btn) => {
+    btn.addEventListener("click", () => goToSection(btn.dataset.scrollSection));
+  });
 
   const menuBtn = container.querySelector("#user-menu-btn");
   const menu = container.querySelector("#user-menu");

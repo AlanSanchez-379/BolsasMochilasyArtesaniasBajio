@@ -123,7 +123,7 @@ function theme2027CardHtml(enabled) {
           <h3 class="text-xl font-bold">Diseño Estreno 2027</h3>
         </div>
         <p class="text-sm text-gray-500 mb-4">
-          Activa o desactiva en un clic el banner dorado de lanzamiento 2027, insignia de estreno en portada y acentos elegantes en la tienda pública.
+          Programado para mantenerse activo durante todo <strong>enero 2027</strong> (hasta el 31 de enero). Incluye portada animada de Gran Estreno, destellos dorados y guía interactiva «Cómo Emprender». Puedes encenderlo o apagarlo manualmente cuando quieras.
         </p>
       </div>
       <div>

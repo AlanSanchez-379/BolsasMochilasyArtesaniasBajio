@@ -35,27 +35,95 @@
     @apply bg-gray-900/80 backdrop-blur-lg border border-gray-700/50 shadow-lg;
   }
   .launch-2027-bar {
-    background: linear-gradient(90deg, #0f172a 0%, #1e1b4b 35%, #3b0764 65%, #0f172a 100%);
-    border-bottom: 1px solid rgba(245, 215, 110, 0.35);
+    background: linear-gradient(90deg, #0b1120 0%, #1e1b4b 30%, #4c0519 50%, #1e1b4b 70%, #0b1120 100%);
+    background-size: 200% 100%;
+    animation: launchBarShift 12s ease-in-out infinite;
+    border-bottom: 1px solid rgba(245, 215, 110, 0.45);
   }
   .launch-2027-gold {
-    background: linear-gradient(90deg, #f5d76e 0%, #fff1b8 50%, #d4af37 100%);
+    background: linear-gradient(90deg, #f5d76e 0%, #fff6cc 40%, #f59e0b 60%, #f5d76e 100%);
+    background-size: 220% auto;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+    animation: goldShimmer 4.5s linear infinite;
   }
   .launch-2027-pill {
-    background: linear-gradient(135deg, rgba(245, 215, 110, 0.18), rgba(212, 175, 55, 0.08));
-    border: 1px solid rgba(245, 215, 110, 0.45);
-    color: #f8e396;
+    background: linear-gradient(135deg, rgba(245, 215, 110, 0.22), rgba(228, 0, 124, 0.16));
+    border: 1px solid rgba(245, 215, 110, 0.55);
+    color: #fef08a;
+    box-shadow: 0 0 20px rgba(245, 215, 110, 0.18);
   }
   .launch-2027-hero-card {
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 27, 75, 0.82));
-    backdrop-filter: blur(16px);
-    border: 1px solid rgba(245, 215, 110, 0.28);
+    background: linear-gradient(135deg, rgba(11, 17, 32, 0.90), rgba(30, 27, 75, 0.82));
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(245, 215, 110, 0.34);
     border-left: 4px solid #f5d76e;
-    box-shadow: 0 24px 50px -12px rgba(15, 23, 42, 0.55);
+    box-shadow: 0 28px 60px -14px rgba(11, 17, 32, 0.65);
   }
+  .launch-2027-side-card {
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.82), rgba(76, 5, 25, 0.68));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(245, 215, 110, 0.3);
+    box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.55);
+  }
+  .launch-cta-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .launch-cta-shimmer::after {
+    content: "";
+    position: absolute;
+    top: -50%;
+    left: -75%;
+    width: 45%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+    transform: rotate(22deg);
+    animation: ctaSweep 3.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .launch-float-slow {
+    animation: launchFloatSlow 5.5s ease-in-out infinite;
+  }
+  .launch-card-hover {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+  }
+  .launch-card-hover:hover {
+    transform: translateY(-6px);
+    border-color: rgba(245, 215, 110, 0.65);
+    box-shadow: 0 20px 38px -14px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(245, 215, 110, 0.25);
+  }
+  .launch-step-card {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+  }
+  .launch-step-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(228, 0, 124, 0.35);
+    box-shadow: 0 22px 42px -16px rgba(228, 0, 124, 0.18);
+  }
+  /* Partículas doradas sutiles dentro del Hero de Estreno 2027 */
+  .launch-sparkle {
+    position: absolute;
+    bottom: -14px;
+    border-radius: 999px;
+    pointer-events: none;
+    animation: launchSparkleRise linear infinite;
+  }
+  /* Animación al hacer scroll */
+  .reveal-2027 {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .reveal-2027.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reveal-delay-1 { transition-delay: 80ms; }
+  .reveal-delay-2 { transition-delay: 160ms; }
+  .reveal-delay-3 { transition-delay: 240ms; }
+  .reveal-delay-4 { transition-delay: 320ms; }
   .hide-scrollbar::-webkit-scrollbar {
     height: 3px;
     width: 3px;
@@ -168,4 +236,48 @@
   pointer-events: none;
   z-index: 9997;
   opacity: 0.6;
+}
+
+/* Animaciones Estreno 2027 */
+@keyframes goldShimmer {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+
+@keyframes launchBarShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes ctaSweep {
+  0%, 60% { left: -75%; opacity: 0; }
+  70% { opacity: 1; }
+  100% { left: 135%; opacity: 0; }
+}
+
+@keyframes launchFloatSlow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes launchSparkleRise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(-480px) scale(1.15); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-2027-bar,
+  .launch-2027-gold,
+  .launch-cta-shimmer::after,
+  .launch-float-slow,
+  .launch-sparkle {
+    animation: none !important;
+  }
+  .reveal-2027 {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "bmab-pwa-2027-v1";
+const CACHE_NAME = "bmab-pwa-2027-v2";
 const CORE_ASSETS = [
   "/",
   "/index.html",

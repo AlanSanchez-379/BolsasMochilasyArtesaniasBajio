@@ -1,3 +1,10 @@
+from datetime import datetime, timezone, timedelta
+try:
+    from zoneinfo import ZoneInfo
+    _MX_TZ = ZoneInfo("America/Mexico_City")
+except Exception:
+    _MX_TZ = timezone(timedelta(hours=-6))
+
 from flask import jsonify, request
 
 from app.extensions import db
@@ -36,6 +43,17 @@ def _with_public_cache(payload, max_age=30, swr=120):
     return resp
 
 
+# Fecha límite automática del diseño de Gran Estreno 2027 (todo enero 2027, hora Centro México).
+THEME_2027_AUTO_UNTIL = datetime(2027, 1, 31, 23, 59, 59, tzinfo=_MX_TZ)
+
+
+def _is_theme_2027_enabled(settings):
+    raw = settings.get("theme_2027_enabled")
+    if raw is not None:
+        return raw != "false"
+    return datetime.now(_MX_TZ) <= THEME_2027_AUTO_UNTIL
+
+
 def _public_settings_dict():
     settings = {s.key: s.value for s in Setting.query.all()}
     return {
@@ -43,7 +61,7 @@ def _public_settings_dict():
         "banner_url": settings.get("banner_url"),
         "paypal_receiving_email": settings.get("paypal_receiving_email"),
         "spei_clabe": settings.get("spei_clabe"),
-        "theme_2027_enabled": settings.get("theme_2027_enabled", "true") != "false",
+        "theme_2027_enabled": _is_theme_2027_enabled(settings),
     }
 
 
