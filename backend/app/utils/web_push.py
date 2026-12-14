@@ -13,6 +13,7 @@ import threading
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from flask import current_app
+from py_vapid import Vapid
 from pywebpush import webpush, WebPushException
 
 from app.extensions import db
@@ -68,7 +69,17 @@ def get_vapid_keys():
     return pub_key, priv_pem, subject
 
 
-def _send_single(sub: PosPushSubscription, payload_json: str, private_pem: str, subject: str):
+def _load_vapid_signer(private_key_value: str) -> Vapid:
+    """Construye el firmador `Vapid` soportando PEM en memoria (PKCS8/EC) o clave base64url.
+    `pywebpush` interpreta un `str` como ruta de archivo o clave base64url, no como PEM crudo;
+    pasar la instancia `Vapid` evita el error de deserialización ASN.1."""
+    text = (private_key_value or "").strip()
+    if "BEGIN" in text:
+        return Vapid.from_pem(text.encode("ascii"))
+    return Vapid.from_string(text)
+
+
+def _send_single(sub: PosPushSubscription, payload_json: str, vapid_signer: Vapid, subject: str):
     subscription_info = {
         "endpoint": sub.endpoint,
         "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
@@ -76,7 +87,7 @@ def _send_single(sub: PosPushSubscription, payload_json: str, private_pem: str, 
     webpush(
         subscription_info=subscription_info,
         data=payload_json,
-        vapid_private_key=private_pem,
+        vapid_private_key=vapid_signer,
         vapid_claims={"sub": subject},
         ttl=3600,
     )
@@ -89,6 +100,7 @@ def send_push_sync(title: str, body: str, url: str = "/venta-local/", tag: str =
         return {"sent": 0, "failed": 0, "removed": 0}
 
     _, private_pem, subject = get_vapid_keys()
+    vapid_signer = _load_vapid_signer(private_pem)
     payload_json = json.dumps({"title": title, "body": body, "url": url, "tag": tag})
 
     sent = 0
@@ -96,7 +108,7 @@ def send_push_sync(title: str, body: str, url: str = "/venta-local/", tag: str =
     removed = 0
     for sub in subs:
         try:
-            _send_single(sub, payload_json, private_pem, subject)
+            _send_single(sub, payload_json, vapid_signer, subject)
             sent += 1
         except WebPushException as exc:
             status_code = getattr(getattr(exc, "response", None), "status_code", None)

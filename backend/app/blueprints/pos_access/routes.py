@@ -355,5 +355,10 @@ def push_test():
         tag="pos-test",
     )
     if result["sent"] == 0:
+        if result["failed"] > 0:
+            return jsonify({
+                "message": "El servidor de notificaciones rechazó el envío. Desactiva y vuelve a activar las alertas en este dispositivo.",
+                **result,
+            }), 502
         return jsonify({"message": "No hay dispositivos activos para recibir la notificación.", **result}), 400
     return jsonify({"ok": True, **result})
