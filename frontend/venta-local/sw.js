@@ -1,4 +1,4 @@
-const CACHE_NAME = "bmab-pos-pwa-v1";
+const CACHE_NAME = "bmab-pos-pwa-v2";
 const POS_CORE_ASSETS = [
   "/venta-local/",
   "/venta-local/index.html",

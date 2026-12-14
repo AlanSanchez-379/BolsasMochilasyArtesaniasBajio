@@ -67,6 +67,8 @@ export function createSaleSection(onUnauthorized) {
   let cart = []; // { product, variant, quantity }
   let search = "";
   let catalogCategoryFilter = "Todos";
+  let selectedModelId = null;
+  let variantFilter = "";
   let paymentMethod = "cash";
   let amountPaid = "";
   let customerName = "";
@@ -147,8 +149,13 @@ export function createSaleSection(onUnauthorized) {
     else cart.push({ product, variant, quantity: newQty, priceOverride: null });
   }
 
-  // Simple (no paquetes): cada variante es su propio "producto vendible" en el
-  // catálogo rápido y por SKU, igual que un lector de código de barras real.
+  // Simple (no paquetes): cada variante es su propio "producto vendible" por SKU,
+  // pero en la cuadrícula del catálogo mostramos 1 tarjeta por modelo y al hacer clic
+  // revelamos todas sus variantes para elegir el color/diseño vendido.
+  function sellableProducts() {
+    return products.filter((p) => !p.is_bundle && Array.isArray(p.variants) && p.variants.length > 0);
+  }
+
   function sellableFrom(list) {
     return list.filter((p) => !p.is_bundle).flatMap((p) => p.variants.map((v) => ({ product: p, variant: v })));
   }
@@ -158,32 +165,60 @@ export function createSaleSection(onUnauthorized) {
   }
 
   function catalogCategories() {
-    return [...new Set(sellableVariants().map(({ product }) => product.category))].sort();
+    return [...new Set(sellableProducts().map((product) => product.category))].sort();
+  }
+
+  function normalizeText(str) {
+    return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   }
 
   function matchesSearch({ product, variant }) {
     if (!search.trim()) return true;
-    
-    const normalize = (str) => (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const searchTerms = normalize(search).split(/\s+/);
-    
-    const searchableText = normalize([
+    const searchTerms = normalizeText(search).split(/\s+/).filter(Boolean);
+    const searchableText = normalizeText([
       product.name,
       product.category,
       product.subcategory,
       product.description,
       variant.sku,
-      variant.color
+      variant.color,
     ].join(" "));
-    
-    return searchTerms.every(term => searchableText.includes(term));
+    return searchTerms.every((term) => searchableText.includes(term));
   }
 
-  // "Catálogo Completo": su propio filtro de categoría + la búsqueda compartida de arriba.
+  function productMatchesSearch(product) {
+    if (!search.trim()) return true;
+    return product.variants.some((variant) => matchesSearch({ product, variant }));
+  }
+
+  // "Catálogo Completo": variantes coincidentes (usado por lector SKU / Enter).
   function filteredFullCatalog() {
     return sellableVariants().filter(
       (entry) => (catalogCategoryFilter === "Todos" || entry.product.category === catalogCategoryFilter) && matchesSearch(entry)
     );
+  }
+
+  // Modelos agrupados para la vista principal del catálogo.
+  function filteredModels() {
+    return sellableProducts().filter(
+      (product) => (catalogCategoryFilter === "Todos" || product.category === catalogCategoryFilter) && productMatchesSearch(product)
+    );
+  }
+
+  function cartQtyForProduct(productId) {
+    return cart.filter((item) => item.product.id === productId).reduce((sum, item) => sum + item.quantity, 0);
+  }
+
+  function cartQtyForVariant(variantId) {
+    const item = findCartItem(variantId);
+    return item ? item.quantity : 0;
+  }
+
+  function coverImageForProduct(product) {
+    const withStockAndImg = product.variants.find((v) => v.stock > 0 && v.image_url);
+    if (withStockAndImg) return withStockAndImg.image_url;
+    const anyImg = product.variants.find((v) => v.image_url);
+    return anyImg ? anyImg.image_url : null;
   }
 
   async function loadProducts() {
@@ -268,29 +303,90 @@ export function createSaleSection(onUnauthorized) {
       </button>`;
   }
 
-  // Card compacta, estilo tienda en línea, para el catálogo completo.
-  function compactCardHtml(product, v) {
+  // Card de modelo agrupado (1 tarjeta por modelo; al hacer clic despliega sus variantes).
+  function modelCardHtml(product) {
+    const totalStock = product.variants.reduce((sum, v) => sum + Number(v.stock || 0), 0);
+    const availVariants = product.variants.filter((v) => Number(v.stock || 0) > 0).length;
+    const totalVariants = product.variants.length;
+    const imgUrl = coverImageForProduct(product);
+    const inCartQty = cartQtyForProduct(product.id);
+    const singleVariant = totalVariants === 1 ? product.variants[0] : null;
+    const actionAttr = singleVariant
+      ? `data-quick-add="${escapeHtml(singleVariant.id)}"`
+      : `data-open-model="${escapeHtml(product.id)}"`;
+
     return `
-      <button data-quick-add="${v.id}" ${v.stock === 0 ? "disabled" : ""}
-        class="group flex flex-col rounded-xl overflow-hidden border border-gray-100 bg-white text-left shadow-sm transition-all duration-300 ${
-          v.stock === 0 ? "opacity-50 cursor-not-allowed grayscale" : "hover:shadow-lg hover:-translate-y-1 hover:border-brand-pink/30"
+      <button type="button" ${actionAttr} ${totalStock === 0 ? "disabled" : ""}
+        class="group flex flex-col rounded-xl overflow-hidden border bg-white text-left shadow-sm transition-all duration-300 ${
+          totalStock === 0
+            ? "border-gray-100 opacity-50 cursor-not-allowed grayscale"
+            : inCartQty > 0
+              ? "border-brand-mexican/50 ring-2 ring-brand-pink/25 hover:shadow-lg hover:-translate-y-1"
+              : "border-gray-100 hover:shadow-lg hover:-translate-y-1 hover:border-brand-pink/40"
         }">
-        <div class="relative w-full h-24 sm:h-32 flex-shrink-0 bg-gray-50 overflow-hidden flex items-center justify-center p-2">
+        <div class="relative w-full h-28 sm:h-36 flex-shrink-0 bg-gray-50 overflow-hidden flex items-center justify-center p-2">
           ${
-            v.image_url
-              ? `<img src="${v.image_url}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-110 transition-transform duration-500" />`
+            imgUrl
+              ? `<img src="${escapeHtml(imgUrl)}" loading="lazy" decoding="async" alt="${escapeHtml(product.name)}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500" />`
               : `<i class="fa-solid fa-image text-2xl text-gray-200"></i>`
           }
           ${product.is_on_sale ? `<span class="absolute top-2 left-2 bg-gradient-to-r from-red-500 to-rose-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-md shadow-sm">OFERTA</span>` : ""}
-          ${v.stock === 0 ? `<span class="absolute inset-0 bg-white/70 backdrop-blur-sm flex items-center justify-center text-xs font-black tracking-widest text-gray-800 uppercase">AGOTADO</span>` : ""}
+          ${
+            inCartQty > 0
+              ? `<span class="absolute top-2 right-2 bg-brand-mexican text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-sm">${inCartQty} en venta</span>`
+              : `<span class="absolute bottom-2 right-2 bg-gray-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">${totalVariants} ${totalVariants === 1 ? "variante" : "variantes"}</span>`
+          }
+          ${totalStock === 0 ? `<span class="absolute inset-0 bg-white/70 backdrop-blur-sm flex items-center justify-center text-xs font-black tracking-widest text-gray-800 uppercase">AGOTADO</span>` : ""}
         </div>
-        <div class="p-3">
-          <p class="text-[9px] text-gray-400 font-bold uppercase tracking-widest truncate mb-1">${product.category}</p>
-          <p class="text-xs font-bold text-gray-900 leading-tight truncate">${product.name}</p>
-          <div class="flex items-center justify-between mt-2">
-            <p class="text-sm font-black text-brand-mexican">${money(product.price_normal)}</p>
-            <span class="w-6 h-6 rounded-full bg-brand-pink-light/30 text-brand-mexican flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <i class="fa-solid fa-plus text-[10px]"></i>
+        <div class="p-3 flex-1 flex flex-col">
+          <p class="text-[9px] text-gray-400 font-bold uppercase tracking-widest truncate mb-1">${escapeHtml(product.category)}</p>
+          <p class="text-xs sm:text-sm font-bold text-gray-900 leading-tight line-clamp-2">${escapeHtml(product.name)}</p>
+          <div class="flex items-center justify-between mt-auto pt-2.5">
+            <div>
+              <p class="text-sm sm:text-base font-black text-brand-mexican leading-none">${money(product.price_normal)}</p>
+              <p class="text-[10px] text-gray-400 font-semibold mt-1">${availVariants} disp · ${totalStock} pzas</p>
+            </div>
+            <span class="w-7 h-7 rounded-full bg-brand-pink-light/40 text-brand-mexican flex items-center justify-center group-hover:bg-brand-mexican group-hover:text-white transition-colors flex-shrink-0">
+              <i class="fa-solid ${singleVariant ? "fa-plus" : "fa-chevron-right"} text-[11px]"></i>
+            </span>
+          </div>
+        </div>
+      </button>`;
+  }
+
+  // Card de variante individual dentro del modelo seleccionado.
+  function variantCardHtml(product, v) {
+    const inCartQty = cartQtyForVariant(v.id);
+    const remaining = Math.max(0, Number(v.stock || 0) - inCartQty);
+    return `
+      <button type="button" data-quick-add="${escapeHtml(v.id)}" ${v.stock === 0 || remaining === 0 ? "disabled" : ""}
+        class="group flex flex-col rounded-xl overflow-hidden border bg-white text-left shadow-sm transition-all duration-200 ${
+          v.stock === 0
+            ? "border-gray-100 opacity-50 cursor-not-allowed grayscale"
+            : inCartQty > 0
+              ? "border-brand-mexican ring-2 ring-brand-pink/30 hover:shadow-md hover:-translate-y-0.5"
+              : "border-gray-100 hover:shadow-md hover:-translate-y-0.5 hover:border-brand-pink/40"
+        }">
+        <div class="relative w-full h-28 sm:h-32 flex-shrink-0 bg-gray-50 overflow-hidden flex items-center justify-center p-2">
+          ${
+            v.image_url
+              ? `<img src="${escapeHtml(v.image_url)}" loading="lazy" decoding="async" alt="${escapeHtml(v.color)}" class="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300" />`
+              : `<i class="fa-solid fa-image text-2xl text-gray-200"></i>`
+          }
+          ${
+            inCartQty > 0
+              ? `<span class="absolute top-2 right-2 bg-brand-mexican text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow">x${inCartQty}</span>`
+              : ""
+          }
+          ${v.stock === 0 ? `<span class="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-xs font-black tracking-widest text-gray-800 uppercase">AGOTADO</span>` : ""}
+        </div>
+        <div class="p-3 flex-1 flex flex-col">
+          <p class="text-xs sm:text-sm font-bold text-gray-900 leading-tight line-clamp-2">${escapeHtml(v.color || "Sin color")}</p>
+          <p class="text-[10px] font-mono text-gray-400 mt-1 truncate">${escapeHtml(v.sku || "")}</p>
+          <div class="flex items-center justify-between mt-auto pt-2">
+            <span class="text-[11px] font-bold ${v.stock <= 5 && v.stock > 0 ? "text-amber-600" : "text-gray-500"}">Stock: ${v.stock}</span>
+            <span class="w-7 h-7 rounded-full ${inCartQty > 0 ? "bg-brand-mexican text-white" : "bg-brand-pink-light/40 text-brand-mexican group-hover:bg-brand-mexican group-hover:text-white"} flex items-center justify-center transition-colors">
+              <i class="fa-solid fa-plus text-[11px]"></i>
             </span>
           </div>
         </div>
@@ -304,7 +400,25 @@ export function createSaleSection(onUnauthorized) {
       .join(" · ");
     const savings = itemsSavings();
     const categories = catalogCategories();
-    const fullCatalog = filteredFullCatalog();
+    const models = filteredModels();
+    const selectedModel = selectedModelId ? sellableProducts().find((p) => p.id === selectedModelId) || null : null;
+    if (selectedModelId && !selectedModel) selectedModelId = null;
+
+    let visibleVariants = [];
+    if (selectedModel) {
+      const vf = normalizeText(variantFilter).trim();
+      visibleVariants = [...selectedModel.variants]
+        .filter((v) => {
+          if (!vf) return true;
+          return normalizeText(`${v.color || ""} ${v.sku || ""}`).includes(vf);
+        })
+        .sort((a, b) => {
+          const aOut = Number(a.stock || 0) === 0 ? 1 : 0;
+          const bOut = Number(b.stock || 0) === 0 ? 1 : 0;
+          if (aOut !== bOut) return aOut - bOut;
+          return (a.color || "").localeCompare(b.color || "", "es");
+        });
+    }
     return `
       <div class="fade-in flex flex-col gap-6">
       <div class="flex flex-col lg:flex-row gap-6">
@@ -482,22 +596,64 @@ export function createSaleSection(onUnauthorized) {
           </div>
         </div>
 
-        <!-- Columna Derecha: Catálogo Completo -->
+        <!-- Columna Derecha: Catálogo por Modelos / Variantes -->
         <div class="flex-1 flex flex-col min-w-0">
 
-          <!-- Catálogo Completo -->
           <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex-1 flex flex-col">
-            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3 bg-white">
-              <h4 class="text-base font-display font-bold text-gray-900"><i class="fa-solid fa-grip text-brand-mexican mr-2"></i>Catálogo Completo</h4>
+            <div class="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-white">
+              ${
+                selectedModel
+                  ? `
+                <div class="flex items-center gap-3 min-w-0">
+                  <button type="button" id="back-to-models-btn" title="Volver a modelos (Esc)"
+                    class="flex-shrink-0 inline-flex items-center gap-1.5 bg-gray-100 hover:bg-brand-pink-light/30 hover:text-brand-mexican text-gray-700 px-3 py-2 rounded-xl text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Modelos</span>
+                    <kbd class="hidden sm:inline text-[9px] font-mono bg-white border border-gray-200 px-1 rounded text-gray-400">Esc</kbd>
+                  </button>
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 truncate">${escapeHtml(selectedModel.category)}</p>
+                    <h4 class="text-base font-display font-bold text-gray-900 truncate">${escapeHtml(selectedModel.name)}</h4>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <span class="text-sm font-black text-brand-mexican bg-brand-pink-light/25 px-3 py-1.5 rounded-xl">${money(selectedModel.price_normal)}</span>
+                  <span class="text-xs font-semibold text-gray-400">${selectedModel.variants.length} variantes</span>
+                </div>`
+                  : `
+                <h4 class="text-base font-display font-bold text-gray-900"><i class="fa-solid fa-grip text-brand-mexican mr-2"></i>Catálogo por Modelo</h4>
+                <span class="text-xs font-semibold text-gray-400">${models.length} ${models.length === 1 ? "modelo" : "modelos"}</span>`
+              }
             </div>
             <div class="p-5 flex-1 bg-gray-50/30">
-              <div class="mb-5 border-b border-gray-100 pb-4">
-                ${categoryPillsHtml(catalogCategoryFilter, "catalog-category", categories, true)}
-              </div>
-              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                ${fullCatalog.map(({ product, variant: v }) => compactCardHtml(product, v)).join("")}
-                ${fullCatalog.length === 0 ? `<div class="col-span-full text-center text-gray-400 py-12"><i class="fa-solid fa-magnifying-glass text-3xl mb-2"></i><p>Sin resultados.</p></div>` : ""}
-              </div>
+              ${
+                selectedModel
+                  ? `
+                ${
+                  selectedModel.variants.length > 6
+                    ? `
+                  <div class="mb-4 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <input id="variant-filter-input" type="text" autocomplete="off" placeholder="Filtrar color, diseño o SKU de este modelo..."
+                      value="${escapeHtml(variantFilter)}"
+                      class="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm outline-none focus:border-brand-pink focus:ring-2 focus:ring-brand-pink/15" />
+                  </div>`
+                    : ""
+                }
+                <p class="text-xs text-gray-500 mb-4">Toca la variante vendida para agregarla a la venta actual. Puedes tocar varias seguidas.</p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  ${visibleVariants.map((v) => variantCardHtml(selectedModel, v)).join("")}
+                  ${visibleVariants.length === 0 ? `<div class="col-span-full text-center text-gray-400 py-10"><p class="text-sm">Sin variantes que coincidan.</p></div>` : ""}
+                </div>`
+                  : `
+                <div class="mb-5 border-b border-gray-100 pb-4">
+                  ${categoryPillsHtml(catalogCategoryFilter, "catalog-category", categories, true)}
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  ${models.map((product) => modelCardHtml(product)).join("")}
+                  ${models.length === 0 ? `<div class="col-span-full text-center text-gray-400 py-12"><i class="fa-solid fa-magnifying-glass text-3xl mb-2"></i><p>Sin resultados.</p></div>` : ""}
+                </div>`
+              }
             </div>
           </div>
         </div>
@@ -510,6 +666,10 @@ export function createSaleSection(onUnauthorized) {
     const barcodeInput = el.querySelector("#barcode-input");
     barcodeInput.addEventListener("input", () => {
       search = barcodeInput.value;
+      if (selectedModelId) {
+        selectedModelId = null;
+        variantFilter = "";
+      }
       rerender();
       const input = el.querySelector("#barcode-input");
       input.focus();
@@ -529,7 +689,39 @@ export function createSaleSection(onUnauthorized) {
           rerender();
           el.querySelector("#barcode-input")?.focus();
         }
+      } else {
+        const matchedModels = filteredModels();
+        if (matchedModels.length === 1) {
+          selectedModelId = matchedModels[0].id;
+          variantFilter = "";
+          rerender();
+        }
       }
+    });
+
+    el.querySelector("#back-to-models-btn")?.addEventListener("click", () => {
+      selectedModelId = null;
+      variantFilter = "";
+      rerender();
+    });
+
+    const variantFilterInput = el.querySelector("#variant-filter-input");
+    if (variantFilterInput) {
+      variantFilterInput.addEventListener("input", () => {
+        variantFilter = variantFilterInput.value;
+        rerender();
+        const inp = el.querySelector("#variant-filter-input");
+        inp?.focus();
+        if (inp) inp.selectionStart = inp.selectionEnd = inp.value.length;
+      });
+    }
+
+    el.querySelectorAll("[data-open-model]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedModelId = btn.dataset.openModel;
+        variantFilter = "";
+        rerender();
+      });
     });
 
     el.querySelector("#clear-cart-btn")?.addEventListener("click", () => {
@@ -544,14 +736,17 @@ export function createSaleSection(onUnauthorized) {
     el.querySelectorAll("[data-catalog-category]").forEach((btn) => {
       btn.addEventListener("click", () => {
         catalogCategoryFilter = btn.dataset.catalogCategory;
+        selectedModelId = null;
+        variantFilter = "";
         rerender();
       });
     });
 
     el.querySelectorAll("[data-quick-add]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const { product, variant } = sellableVariants().find((sv) => sv.variant.id === btn.dataset.quickAdd);
-        addToCart(product, variant, 1);
+        const found = sellableVariants().find((sv) => sv.variant.id === btn.dataset.quickAdd);
+        if (!found) return;
+        addToCart(found.product, found.variant, 1);
         rerender();
       });
     });
@@ -648,6 +843,8 @@ export function createSaleSection(onUnauthorized) {
           amountPaid = "";
           customerName = "";
           needsShipping = false;
+          selectedModelId = null;
+          variantFilter = "";
           shipping = { full_name: "", phone: "", street: "", colonia: "", city: "", state: "", postal_code: "", carrier: "" };
           shippingCost = "";
           await loadProducts();
@@ -702,6 +899,14 @@ export function createSaleSection(onUnauthorized) {
 
       keydownHandler = (e) => {
         if (document.getElementById("sale-complete-modal") || document.getElementById("pos-shortcuts-modal")) return;
+
+        if (e.key === "Escape" && selectedModelId) {
+          e.preventDefault();
+          selectedModelId = null;
+          variantFilter = "";
+          rerender();
+          return;
+        }
 
         if (e.key === "F2" || (e.key === "/" && !isTypingTarget(e.target))) {
           e.preventDefault();
